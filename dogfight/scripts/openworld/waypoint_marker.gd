@@ -23,7 +23,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	if not shown or camera == null:
+	if not shown or camera == null or size.x <= EDGE_MARGIN * 2.0 or size.y <= EDGE_MARGIN * 2.0:
 		return
 	var distance: float = camera.global_position.distance_to(place)
 	var text: String = "%s  %.1f km" % [caption, distance / 1000.0] if distance >= 1000.0 else "%s  %d m" % [caption, roundi(distance)]
