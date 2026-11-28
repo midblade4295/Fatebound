@@ -52,6 +52,8 @@ const APRON_COLOR: Color = Color("6c7480")
 const STEEL_COLOR: Color = Color("8e9aa8")
 
 var team: Teams.Id = Teams.Id.TEAM_BLUE
+## What the airfield is called, in the open world ("" in the arena).
+var site_name: String = ""
 ## The collider of the level ground. Planes add a collision exception for it.
 var ground_body: StaticBody3D
 

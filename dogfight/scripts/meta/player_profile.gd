@@ -29,6 +29,10 @@ const INSURANCE_RATE: float = 0.15
 const LEGACY_PLANE_XP: Dictionary[StringName, int] = {&"spitfire": 70, &"mustang": 770}
 
 var pilot_name: String = "You"
+## The open world: the airfield the pilot is based at (their plane stands
+## there when the game starts), and every mission they have finished.
+var home_base: String = "Hawkinge"
+var _missions_done: Dictionary[StringName, bool] = {}
 var gold: int = STARTING_GOLD
 var selected_plane_id: StringName = GameCatalog.STARTER_PLANE_ID
 ## What is fitted to each mount (always MOUNT_COUNT long); &"" means empty.
@@ -304,6 +308,33 @@ func select_plane(plane_id: StringName) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# The open world
+# ---------------------------------------------------------------------------
+
+func is_mission_done(mission_id: StringName) -> bool:
+	return _missions_done.has(mission_id)
+
+
+func missions_done() -> int:
+	return _missions_done.size()
+
+
+## Notes a mission as finished and pays its reward.
+func finish_mission(mission_id: StringName, reward: int) -> void:
+	_missions_done[mission_id] = true
+	gold += maxi(reward, 0)
+	_commit()
+
+
+## The pilot is posted to (or has simply moved to) another airfield.
+func set_home_base(site: String) -> void:
+	if site == home_base:
+		return
+	home_base = site
+	_commit()
+
+
+# ---------------------------------------------------------------------------
 # Persistence
 # ---------------------------------------------------------------------------
 
@@ -312,6 +343,8 @@ func reset_to_new_profile(save_now: bool = true) -> void:
 	selected_plane_id = GameCatalog.STARTER_PLANE_ID
 	invert_pitch = false
 	insure_sorties = false
+	home_base = "Hawkinge"
+	_missions_done.clear()
 	_planes.clear()
 	_units.clear()
 	_marks.clear()
@@ -334,6 +367,9 @@ func save_profile() -> void:
 	var planes: Array[String] = []
 	for plane_id: StringName in _planes:
 		planes.append(String(plane_id))
+	var finished: Array[String] = []
+	for mission_id: StringName in _missions_done:
+		finished.append(String(mission_id))
 	var data: Dictionary = {
 		"version": SAVE_VERSION,
 		"pilot_name": pilot_name,
@@ -342,6 +378,8 @@ func save_profile() -> void:
 		"selected_plane_id": String(selected_plane_id),
 		"insure_sorties": insure_sorties,
 		"invert_pitch": invert_pitch,
+		"home_base": home_base,
+		"missions_done": finished,
 		"loadout": mounts,
 		"items": items,
 	}
@@ -366,6 +404,12 @@ func load_profile() -> void:
 	gold = maxi(_read_int(data, "gold", _read_int(data, "coins", gold)), 0)
 	insure_sorties = _read_bool(data, "insure_sorties", false)
 	invert_pitch = _read_bool(data, "invert_pitch", invert_pitch)
+	home_base = _read_string(data, "home_base", home_base)
+	var saved_missions: Variant = data.get("missions_done", [])
+	if saved_missions is Array:
+		var mission_list: Array = saved_missions
+		for entry: Variant in mission_list:
+			_missions_done[StringName(str(entry))] = true
 	var saved_planes: Variant = data.get("planes", [])
 	if saved_planes is Array:
 		var plane_list: Array = saved_planes

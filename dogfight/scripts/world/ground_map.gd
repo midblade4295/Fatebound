@@ -23,8 +23,17 @@ var _heights: PackedFloat32Array = PackedFloat32Array()
 var _columns: int = 0
 var _half: float = 0.0
 var _cliff_lean: float = 4.0
-## The level of each airfield, by team name ("Blue", "Red").
+## Where the land's columns fall before stretching (the arena's map uses its
+## row positions for both; the open world's land is not square), and the x
+## of the land's west edge.
+var _column_axis: PackedFloat32Array = PackedFloat32Array()
+var _west: float = 0.0
+## The level of each airfield, by name. (The open world's map gives each as
+## a dictionary: x, y (north), heading, elevation.)
 var airfield_levels: Dictionary = {}
+## The open world's villages: each a dictionary of name, x, y (north) and
+## elevation. Empty for the arena.
+var villages: Array = []
 
 
 static func load_from(path: String) -> GroundMap:
@@ -43,9 +52,16 @@ static func load_from(path: String) -> GroundMap:
 		push_warning("GroundMap: %s does not hold a complete map" % path)
 		return null
 	map._half = map._axis[map._axis.size() - 1]
+	map._column_axis = PackedFloat32Array(_list(data, "columns"))
+	if map._column_axis.size() != map._columns:
+		map._column_axis = map._axis.slice(0, map._columns)
+	map._west = _number(data, "west", -map._half)
 	var levels: Variant = data.get("airfields", {})
 	if levels is Dictionary:
 		map.airfield_levels = levels
+	var places: Variant = data.get("villages", [])
+	if places is Array:
+		map.villages = places
 	return map
 
 
@@ -63,7 +79,12 @@ func height(x: float, z: float) -> float:
 
 ## True where there is land under a point (not sea, not the cliff face).
 func is_land(x: float, z: float) -> bool:
-	return x < coast_x(z) and absf(x) < _half and absf(z) < _half
+	return x < coast_x(z) and x > _west and absf(z) < _half
+
+
+## The x of the land's west edge.
+func west_edge() -> float:
+	return _west
 
 
 ## Where the lip of the cliff is, east-west, at a given z.
@@ -100,16 +121,16 @@ func row_positions() -> PackedFloat32Array:
 func _row_height(row: int, x: float) -> float:
 	var lip: float = _coast[row]
 	var edge: int = _columns - 1
-	if x >= lip + _cliff_lean or x <= -_half:
+	if x >= lip + _cliff_lean or x <= _west:
 		return 0.0
 	var start: int = row * _columns
 	if x >= lip:
 		# On the cliff face itself.
 		return lerpf(_heights[start + edge], 0.0, (x - lip) / _cliff_lean)
 	# Undo the stretch: where this x falls on the unstretched axis.
-	var place: float = _axis[0] + (x + _half) / (lip + _half) * (_axis[edge] - _axis[0])
-	var column: int = clampi(_axis.bsearch(place) - 1, 0, edge - 1)
-	var share: float = clampf((place - _axis[column]) / (_axis[column + 1] - _axis[column]), 0.0, 1.0)
+	var place: float = _column_axis[0] + (x - _west) / (lip - _west) * (_column_axis[edge] - _column_axis[0])
+	var column: int = clampi(_column_axis.bsearch(place) - 1, 0, edge - 1)
+	var share: float = clampf((place - _column_axis[column]) / (_column_axis[column + 1] - _column_axis[column]), 0.0, 1.0)
 	return lerpf(_heights[start + column], _heights[start + column + 1], share)
 
 

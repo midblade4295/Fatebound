@@ -83,7 +83,13 @@ const FIELD_SIZE: Vector2 = Vector2(190.0, 150.0)
 const FIELD_TURN: float = 0.41887902
 const FIELD_SEED: int = 12
 const FIELD_CROP_SHARE: float = 0.62
+## What _tree_at() and _boulder_at() return for a place that will not do.
+const NOWHERE: Transform3D = Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
+## The land: its model and the numbers that go with it. (WorldBuilder, the
+## open world, sets its own.)
+@export var land_scene: PackedScene = LAND_SCENE
+@export var ground_data: String = GROUND_DATA
 @export var arena_seed: int = 1942
 @export var arena_radius: float = 3200.0
 @export var cloud_count: int = 80
@@ -114,7 +120,7 @@ func _ready() -> void:
 	_sphere.height = 1.0
 	_sphere.radial_segments = 12
 	_sphere.rings = 6
-	ground_map = GroundMap.load_from(GROUND_DATA)
+	ground_map = GroundMap.load_from(ground_data)
 	_build_land()
 	_build_sea()
 	if ground_map != null:
@@ -137,7 +143,7 @@ func ground_height(x: float, z: float) -> float:
 # ---------------------------------------------------------------------------
 
 func _build_land() -> void:
-	var land: Node3D = LAND_SCENE.instantiate() as Node3D
+	var land: Node3D = land_scene.instantiate() as Node3D
 	land.name = "Land"
 	add_child(land)
 	var turf: ShaderMaterial = ShaderMaterial.new()
@@ -149,7 +155,7 @@ func _build_land() -> void:
 			continue
 		var piece_name: String = String(piece.name)
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if piece_name == "Terrain" or piece_name.begins_with("AirfieldGround"):
+		if piece_name.begins_with("Terrain") or piece_name.begins_with("AirfieldGround"):
 			piece.material_override = turf
 			# Solid: the triangles of the mesh itself.
 			var body: StaticBody3D = StaticBody3D.new()
@@ -170,6 +176,12 @@ func _build_land() -> void:
 			piece.material_override = ToonMaterials.toon(MARKING_COLOR, 0.0, 0.0, 0.0)
 		elif piece_name.begins_with("Runways"):
 			piece.material_override = ToonMaterials.toon(RUNWAY_COLOR, 0.0, 0.0, 0.0)
+	_found_airfields(land, grounds)
+
+
+## Makes an Airfield wherever the land's model has a marker for one: here,
+## one for each team.
+func _found_airfields(land: Node3D, grounds: Dictionary[String, StaticBody3D]) -> void:
 	for team: int in range(TEAM_TAGS.size()):
 		var marker: Node3D = land.get_node_or_null("Airfield_%s" % TEAM_TAGS[team]) as Node3D
 		if marker == null:
@@ -248,7 +260,7 @@ func _build_sea() -> void:
 func _scatter_countryside() -> void:
 	var tree_mesh: Mesh = _mesh_of(TREE_SCENE)
 	var boulder_mesh: Mesh = _mesh_of(BOULDER_SCENE)
-	var cottage_mesh: Mesh = _mesh_of(COTTAGE_SCENE)
+	var cottage_mesh: Mesh = _painted_cottage()
 	var woods: FastNoiseLite = FastNoiseLite.new()
 	woods.seed = arena_seed
 	woods.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -259,14 +271,9 @@ func _scatter_countryside() -> void:
 	# an aeroplane needs to be.
 	var trees: Array[Transform3D] = []
 	for _try: int in range(TREE_TRIES):
-		var place: Vector2 = _random_place()
-		if not _is_open_ground(place, TREE_SLOPE, 30.0):
-			continue
-		var wooded: float = woods.get_noise_2d(place.x, place.y)
-		var in_field: bool = _is_in_field(place)
-		if in_field or (wooded < 0.12 and _rng.randf() > 0.07):
-			continue
-		trees.append(_standing(place, _rng.randf_range(1.5, 2.7), 0.4))
+		var tree: Transform3D = _tree_at(_random_place(), woods)
+		if tree != NOWHERE:
+			trees.append(tree)
 	tree_count = trees.size()
 	var foliage: ShaderMaterial = ShaderMaterial.new()
 	foliage.shader = FOLIAGE_SHADER
@@ -275,15 +282,9 @@ func _scatter_countryside() -> void:
 	# Boulders: on the rougher ground, and along the top of the cliffs.
 	var boulders: Array[Transform3D] = []
 	for _try: int in range(BOULDER_TRIES):
-		var place: Vector2 = _random_place()
-		if not _is_open_ground(place, 32.0, 8.0) or _is_in_field(place):
-			continue
-		var rough: bool = ground_map.slope(place.x, place.y) > deg_to_rad(9.0)
-		var by_the_cliff: bool = ground_map.coast_x(place.y) - place.x < 260.0
-		if not rough and not by_the_cliff and _rng.randf() > 0.12:
-			continue
-		var rock: Transform3D = _standing(place, _rng.randf_range(1.4, 4.2), 0.25)
-		boulders.append(rock * Transform3D(Basis.from_scale(Vector3(1.0, _rng.randf_range(0.7, 1.2), _rng.randf_range(0.8, 1.2))), Vector3.ZERO))
+		var rock: Transform3D = _boulder_at(_random_place())
+		if rock != NOWHERE:
+			boulders.append(rock)
 	boulder_count = boulders.size()
 	if boulder_mesh != null:
 		_place_in_chunks("Boulders", boulder_mesh, boulders, ToonMaterials.toon(ROCK_COLOR, 0.0, 0.1), BOULDER_SIGHT)
@@ -298,25 +299,65 @@ func _scatter_countryside() -> void:
 		if not _is_open_ground(centre, COTTAGE_SLOPE, 120.0, 2.2):
 			continue
 		founded += 1
-		var street: float = _rng.randf_range(0.0, TAU)
-		for _house: int in range(_rng.randi_range(4, 8)):
-			var place: Vector2 = centre + Vector2.from_angle(_rng.randf_range(0.0, TAU)) * _rng.randf_range(12.0, 95.0)
-			if not _is_open_ground(place, COTTAGE_SLOPE, 60.0, 1.5):
-				continue
-			var home: Transform3D = _standing(place, _rng.randf_range(2.0, 2.8), 0.15)
-			home.basis = Basis(Vector3.UP, street + float(_rng.randi_range(0, 3)) * PI * 0.5 + _rng.randf_range(-0.15, 0.15)).scaled(home.basis.get_scale())
-			cottages.append(home)
+		cottages.append_array(_village_at(centre, _rng.randi_range(4, 8)))
 	cottage_count = cottages.size()
 	if cottage_mesh != null:
-		for surface: int in range(cottage_mesh.get_surface_count()):
-			var named: Material = cottage_mesh.surface_get_material(surface)
-			var paint: Color = COTTAGE_COLORS.get(named.resource_name if named != null else "", Color("f1e3c2"))
-			cottage_mesh.surface_set_material(surface, ToonMaterials.toon(paint, 0.0, 0.1))
 		_place_in_chunks("Cottages", cottage_mesh, cottages, null, COTTAGE_SIGHT)
 
 
 func _random_place() -> Vector2:
 	return Vector2(_rng.randf_range(-SCATTER_REACH, SCATTER_REACH), _rng.randf_range(-SCATTER_REACH, SCATTER_REACH))
+
+
+## A place for a tree, if [param place] will do for one: on open ground, in
+## a wood or (now and then) outside one, never in a field. Returns
+## Transform3D.IDENTITY scaled to nothing if not.
+func _tree_at(place: Vector2, woods: FastNoiseLite) -> Transform3D:
+	if not _is_open_ground(place, TREE_SLOPE, 30.0):
+		return NOWHERE
+	var wooded: float = woods.get_noise_2d(place.x, place.y)
+	if _is_in_field(place) or (wooded < 0.12 and _rng.randf() > 0.07):
+		return NOWHERE
+	return _standing(place, _rng.randf_range(1.5, 2.7), 0.4)
+
+
+## A place for a boulder, if [param place] will do for one: on the rougher
+## ground, and along the top of the cliffs.
+func _boulder_at(place: Vector2) -> Transform3D:
+	if not _is_open_ground(place, 32.0, 8.0) or _is_in_field(place):
+		return NOWHERE
+	var rough: bool = ground_map.slope(place.x, place.y) > deg_to_rad(9.0)
+	var by_the_cliff: bool = ground_map.coast_x(place.y) - place.x < 260.0
+	if not rough and not by_the_cliff and _rng.randf() > 0.12:
+		return NOWHERE
+	var rock: Transform3D = _standing(place, _rng.randf_range(1.4, 4.2), 0.25)
+	return rock * Transform3D(Basis.from_scale(Vector3(1.0, _rng.randf_range(0.7, 1.2), _rng.randf_range(0.8, 1.2))), Vector3.ZERO)
+
+
+## The cottages of one village round [param centre], along a street running
+## any way.
+func _village_at(centre: Vector2, houses: int) -> Array[Transform3D]:
+	var cottages: Array[Transform3D] = []
+	var street: float = _rng.randf_range(0.0, TAU)
+	for _house: int in range(houses):
+		var place: Vector2 = centre + Vector2.from_angle(_rng.randf_range(0.0, TAU)) * _rng.randf_range(12.0, 95.0)
+		if not _is_open_ground(place, COTTAGE_SLOPE, 60.0, 1.5):
+			continue
+		var home: Transform3D = _standing(place, _rng.randf_range(2.0, 2.8), 0.15)
+		home.basis = Basis(Vector3.UP, street + float(_rng.randi_range(0, 3)) * PI * 0.5 + _rng.randf_range(-0.15, 0.15)).scaled(home.basis.get_scale())
+		cottages.append(home)
+	return cottages
+
+
+## The cottage's mesh, painted.
+func _painted_cottage() -> Mesh:
+	var cottage_mesh: Mesh = _mesh_of(COTTAGE_SCENE)
+	if cottage_mesh != null:
+		for surface: int in range(cottage_mesh.get_surface_count()):
+			var named: Material = cottage_mesh.surface_get_material(surface)
+			var paint: Color = COTTAGE_COLORS.get(named.resource_name if named != null else "", Color("f1e3c2"))
+			cottage_mesh.surface_set_material(surface, ToonMaterials.toon(paint, 0.0, 0.1))
+	return cottage_mesh
 
 
 ## Ground something could stand on: land, no steeper than [param steepest]
@@ -370,6 +411,8 @@ func _standing(place: Vector2, size: float, sunk: float) -> Transform3D:
 func _place_in_chunks(group_name: String, mesh: Mesh, places: Array[Transform3D], material: Material, sight: float) -> void:
 	if mesh == null or places.is_empty():
 		return
+	if has_node(group_name):
+		group_name = "%s%d" % [group_name, get_child_count()]
 	var squares: Dictionary[Vector2i, Array] = {}
 	for place: Transform3D in places:
 		var square: Vector2i = Vector2i(floori(place.origin.x / CHUNK_SIZE), floori(place.origin.z / CHUNK_SIZE))

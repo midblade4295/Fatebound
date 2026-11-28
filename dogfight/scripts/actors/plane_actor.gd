@@ -756,12 +756,18 @@ func airfield_at(world_position: Vector3) -> Airfield:
 	return null
 
 
-## This plane's own base, or null.
+## This plane's own base: the nearest airfield of its own side, or null.
 func home_airfield() -> Airfield:
+	var nearest: Airfield = null
+	var nearest_distance: float = INF
 	for field: Airfield in airfields:
-		if is_instance_valid(field) and field.team == team:
-			return field
-	return null
+		if not is_instance_valid(field) or field.team != team:
+			continue
+		var away: float = Vector2(field.global_position.x - global_position.x, field.global_position.z - global_position.z).length_squared()
+		if away < nearest_distance:
+			nearest_distance = away
+			nearest = field
+	return nearest
 
 
 ## Height of the lowest part of the plane that could touch (its wheels if they
