@@ -29,8 +29,19 @@ var pilot: FootPilot
 var foot_camera: FootCamera
 var world_hud: WorldHud
 var plane: PlaneActor
-## Everybody who can be talked to: {kind, name, position, site, figure}.
-var people: Array[Dictionary] = []
+## Somebody who can be talked to: what they do ("ops", "mechanic",
+## "villager"), what they are called, where they stand, the airfield or
+## village they belong to, and their figure.
+class Person:
+	var kind: String = ""
+	var name: String = ""
+	var position: Vector3 = Vector3.ZERO
+	var site: String = ""
+	var figure: Figure
+
+
+## Everybody who can be talked to.
+var people: Array[Person] = []
 
 var missions: MissionRunner
 
@@ -96,8 +107,9 @@ func _process(delta: float) -> void:
 	var goal: Dictionary = missions.waypoint()
 	world_hud.waypoint.shown = not goal.is_empty() and _workshop == null
 	if not goal.is_empty():
-		world_hud.waypoint.place = goal["position"]
-		world_hud.waypoint.caption = String(goal["label"])
+		var goal_place: Vector3 = goal["position"]
+		world_hud.waypoint.place = goal_place
+		world_hud.waypoint.caption = str(goal["label"])
 
 
 # ---------------------------------------------------------------------------
@@ -178,9 +190,9 @@ func _offer_what_can_be_done() -> void:
 		else:
 			world_hud.offer("", Callable())
 		return
-	var someone: Dictionary = nearest_person()
-	if not someone.is_empty():
-		world_hud.offer("TALK TO %s" % String(someone["name"]).to_upper(), talk_to.bind(someone))
+	var someone: Person = nearest_person()
+	if someone != null:
+		world_hud.offer("TALK TO %s" % someone.name.to_upper(), talk_to.bind(someone))
 	elif can_board():
 		world_hud.offer("GET IN", board)
 	else:
@@ -189,57 +201,56 @@ func _offer_what_can_be_done() -> void:
 
 ## Whoever is within talking distance of the pilot, nearest first; empty if
 ## nobody is.
-func nearest_person() -> Dictionary:
-	var nearest: Dictionary = {}
+func nearest_person() -> Person:
+	var nearest: Person = null
 	var nearest_distance: float = TALK_REACH
-	for person: Dictionary in people:
-		var place: Vector3 = person["position"]
-		var away: float = pilot.global_position.distance_to(place)
+	for person: Person in people:
+		var away: float = pilot.global_position.distance_to(person.position)
 		if away < nearest_distance:
 			nearest_distance = away
 			nearest = person
 	return nearest
 
 
-func talk_to(person: Dictionary) -> void:
-	match String(person["kind"]):
+func talk_to(person: Person) -> void:
+	match person.kind:
 		"mechanic":
 			_talk_to_mechanic(person)
 		"ops":
-			_talk_about_missions(person, "%s  -  Operations, %s" % [person["name"], WorldBuilder.spoken(String(person["site"]))],
+			_talk_about_missions(person, "%s  -  Operations, %s" % [person.name, WorldBuilder.spoken(person.site)],
 					"Nothing on the board for you at present. Keep your aircraft serviceable and your eyes on the sun.")
 		_:
-			_talk_about_missions(person, "%s, %s" % [person["name"], person["site"]],
-					SMALL_TALK[absi(hash(person["site"])) % SMALL_TALK.size()])
+			_talk_about_missions(person, "%s, %s" % [person.name, person.site],
+					SMALL_TALK[absi(hash(person.site)) % SMALL_TALK.size()])
 
 
 ## What someone has to say about work: a mission to report to them, the one
 ## in hand, or the ones they have to give.
-func _talk_about_missions(person: Dictionary, heading: String, nothing: String) -> void:
-	var kind: String = person["kind"]
-	var site: String = person["site"]
+func _talk_about_missions(person: Person, heading: String, nothing: String) -> void:
+	var kind: String = person.kind
+	var site: String = person.site
 	var answers: Array[Dictionary] = []
 	var text: String = nothing
 	if missions.can_report_to(kind, site):
 		text = "You are back. Well?"
-		answers.append({"label": "Report: %s" % missions.active["title"], "action": _report_mission.bind(heading)})
+		answers.append({"label": "Report: %s" % MissionBook.text(missions.active, "title"), "action": _report_mission.bind(heading)})
 	elif missions.is_active():
-		text = "You have your orders already: %s. See them through." % missions.active["title"]
+		text = "You have your orders already: %s. See them through." % MissionBook.text(missions.active, "title")
 		answers.append({"label": "I cannot do it. Scrub the mission.", "action": missions.abandon})
 	else:
 		var offered: Array[Dictionary] = MissionBook.on_offer(kind, site)
 		if not offered.is_empty():
 			text = "I have something for you." if kind == "ops" else "I wonder if you could help me."
 		for mission: Dictionary in offered:
-			answers.append({"label": "%s%s   (%d gold)" % ["STORY:  " if mission["story"] else "", mission["title"], mission["reward"]],
+			answers.append({"label": "%s%s   (%d gold)" % ["STORY:  " if MissionBook.flag(mission, "story") else "", MissionBook.text(mission, "title"), roundi(MissionBook.number(mission, "reward"))],
 					"action": _brief_mission.bind(mission, heading)})
 	answers.append({"label": "Goodbye"})
 	world_hud.talk(heading, text, answers)
 
 
 func _brief_mission(mission: Dictionary, heading: String) -> void:
-	world_hud.talk("%s  -  %s" % [String(mission["title"]).to_upper(), heading], String(mission["briefing"]),
-			[{"label": "I'll do it", "action": missions.accept.bind(mission["id"])}, {"label": "Not now"}])
+	world_hud.talk("%s  -  %s" % [MissionBook.text(mission, "title").to_upper(), heading], MissionBook.text(mission, "briefing"),
+			[{"label": "I'll do it", "action": missions.accept.bind(MissionBook.id_of(mission))}, {"label": "Not now"}])
 
 
 func _report_mission(heading: String) -> void:
@@ -247,13 +258,13 @@ func _report_mission(heading: String) -> void:
 	var reward: int = missions.report()
 	if reward <= 0:
 		return
-	world_hud.talk("%s  -  %s" % [String(mission["title"]).to_upper(), heading], "%s\n\n+%d gold" % [mission["debrief"], reward], [{"label": "Thank you"}])
+	world_hud.talk("%s  -  %s" % [MissionBook.text(mission, "title").to_upper(), heading], "%s\n\n+%d gold" % [MissionBook.text(mission, "debrief"), reward], [{"label": "Thank you"}])
 
 
-func _talk_to_mechanic(person: Dictionary) -> void:
+func _talk_to_mechanic(person: Person) -> void:
 	var near_enough: bool = plane.alive and plane.airfield_at(plane.global_position) != null \
-			and plane.global_position.distance_to(person["position"]) < 400.0
-	world_hud.talk("%s  -  Fitter" % person["name"],
+			and plane.global_position.distance_to(person.position) < 400.0
+	world_hud.talk("%s  -  Fitter" % person.name,
 			"Guns, engines, propellers, armour, or another aeroplane altogether. Bring her onto the station and I'll see to her." if not near_enough
 			else "What'll it be? I can fit anything you can pay for, and I've a Spitfire and a Mustang going if you have the gold.",
 			[{"label": "Open the workshop", "action": open_workshop, "disabled": not near_enough}, {"label": "Not now"}])
@@ -355,8 +366,9 @@ func _people_the_stations() -> void:
 	for index: int in range(world.village_sites.size()):
 		var village: Dictionary = world.village_sites[index]
 		var place: Vector3 = village["position"]
+		var village_name: String = str(village["name"])
 		var coat: Color = Color.from_hsv(fmod(float(index) * 0.17, 1.0), 0.35, 0.6)
-		_add_person("villager", VILLAGERS[index % VILLAGERS.size()], place, float(index), String(village["name"]), Figure.villager(coat))
+		_add_person("villager", VILLAGERS[index % VILLAGERS.size()], place, float(index), village_name, Figure.villager(coat))
 
 
 func _add_person(kind: String, person_name: String, place: Vector3, facing: float, site: String, figure: Figure) -> void:
@@ -364,15 +376,21 @@ func _add_person(kind: String, person_name: String, place: Vector3, facing: floa
 	add_child(figure)
 	figure.global_position = place
 	figure.rotation.y = facing
-	people.append({"kind": kind, "name": person_name, "position": place, "site": site, "figure": figure})
+	var person: Person = Person.new()
+	person.kind = kind
+	person.name = person_name
+	person.position = place
+	person.site = site
+	person.figure = figure
+	people.append(person)
 
 
 ## The person of [param kind] at the airfield or village called [param site].
-func person_at(kind: String, site: String) -> Dictionary:
-	for person: Dictionary in people:
-		if person["kind"] == kind and person["site"] == site:
+func person_at(kind: String, site: String) -> Person:
+	for person: Person in people:
+		if person.kind == kind and person.site == site:
 			return person
-	return {}
+	return null
 
 
 func _place_name() -> String:
@@ -383,5 +401,5 @@ func _place_name() -> String:
 	for village: Dictionary in world.village_sites:
 		var place: Vector3 = village["position"]
 		if Vector2(place.x - here.x, place.z - here.z).length() < VILLAGE_NAMED_WITHIN:
-			return String(village["name"])
+			return str(village["name"])
 	return ""

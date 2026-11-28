@@ -159,17 +159,18 @@ func is_talking() -> bool:
 ## Opens the panel: who is speaking, what they say, and the answers. Each
 ## answer is {"label": String, "action": Callable, "disabled": bool}; an
 ## answer with no action only closes the panel.
-func talk(title: String, text: String, answers: Array[Dictionary]) -> void:
+func talk(title: String, text: String, options: Array[Dictionary]) -> void:
 	_dialog_title.text = title
 	_dialog_text.text = text
 	for old: Node in _dialog_options.get_children():
 		_dialog_options.remove_child(old)
 		old.queue_free()
-	for answer: Dictionary in answers:
+	for answer: Dictionary in options:
 		var button: Button = Button.new()
-		button.text = String(answer.get("label", "..."))
+		button.text = str(answer.get("label", "..."))
 		button.custom_minimum_size = Vector2(0.0, 84.0)
-		button.disabled = bool(answer.get("disabled", false))
+		var disabled: bool = answer.get("disabled", false)
+		button.disabled = disabled
 		UiStyle.style_button(button, UiStyle.GOLD if answer.has("action") else Teams.COLOR_BLUE, 28)
 		var action: Callable = answer.get("action", Callable())
 		button.pressed.connect(_on_answer.bind(action))

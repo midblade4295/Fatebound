@@ -71,6 +71,36 @@ const MISSIONS: Array[Dictionary] = [
 ]
 
 
+## A mission's id.
+static func id_of(mission: Dictionary) -> StringName:
+	var mission_id: StringName = mission.get("id", &"")
+	return mission_id
+
+
+## A mission's text, number, flag or place, by key.
+static func text(mission: Dictionary, key: String) -> String:
+	return str(mission.get(key, ""))
+
+
+static func number(mission: Dictionary, key: String) -> float:
+	var value: Variant = mission.get(key, 0.0)
+	if value is int:
+		var whole: int = value
+		return float(whole)
+	var real: float = value
+	return real
+
+
+static func flag(mission: Dictionary, key: String) -> bool:
+	var value: bool = mission.get(key, false)
+	return value
+
+
+static func place(mission: Dictionary, key: String) -> Vector3:
+	var value: Vector3 = mission.get(key, Vector3.ZERO)
+	return value
+
+
 static func find(mission_id: StringName) -> Dictionary:
 	for mission: Dictionary in MISSIONS:
 		if mission["id"] == mission_id:
@@ -83,12 +113,13 @@ static func find(mission_id: StringName) -> Dictionary:
 static func on_offer(kind: String, site: String) -> Array[Dictionary]:
 	var offered: Array[Dictionary] = []
 	for mission: Dictionary in MISSIONS:
-		if mission["giver"] != kind or mission["site"] != site or Profile.is_mission_done(mission["id"]):
+		if text(mission, "giver") != kind or text(mission, "site") != site or Profile.is_mission_done(id_of(mission)):
 			continue
 		var ready: bool = true
 		var needed: Array = mission["requires"]
 		for earlier: Variant in needed:
-			if not Profile.is_mission_done(earlier):
+			var earlier_id: StringName = earlier
+			if not Profile.is_mission_done(earlier_id):
 				ready = false
 		if ready:
 			offered.append(mission)
@@ -97,6 +128,6 @@ static func on_offer(kind: String, site: String) -> Array[Dictionary]:
 
 ## Who a mission is reported to: [kind, site].
 static func reports_to(mission: Dictionary) -> Array[String]:
-	if mission["kind"] == "ferry":
-		return ["ops", String(mission["to"])]
-	return [String(mission["giver"]), String(mission["site"])]
+	if text(mission, "kind") == "ferry":
+		return ["ops", text(mission, "to")]
+	return [text(mission, "giver"), text(mission, "site")]

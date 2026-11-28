@@ -54,6 +54,16 @@ func _process(_delta: float) -> void:
 	_grow_round(camera.global_position, SQUARES_PER_FRAME)
 
 
+## Where the village called [param village_name] is (its green, on the
+## ground), or Vector3.ZERO if there is none.
+func village_position(village_name: String) -> Vector3:
+	for village: Dictionary in village_sites:
+		if str(village["name"]) == village_name:
+			var place: Vector3 = village["position"]
+			return place
+	return Vector3.ZERO
+
+
 ## The airfield called [param site] ("Hawkinge"), or null.
 func airfield_named(site: String) -> Airfield:
 	return airfield_by_name.get(site)
@@ -103,10 +113,13 @@ func _scatter_countryside() -> void:
 	var cottages: Array[Transform3D] = []
 	for village: Variant in ground_map.villages:
 		var entry: Dictionary = village
-		var centre: Vector2 = Vector2(float(entry["x"]), -float(entry["y"]))
-		_rng.seed = hash(String(entry["name"])) + arena_seed
+		var east: float = entry["x"]
+		var north: float = entry["y"]
+		var village_name: String = str(entry["name"])
+		var centre: Vector2 = Vector2(east, -north)
+		_rng.seed = hash(village_name) + arena_seed
 		cottages.append_array(_village_at(centre, HOUSES_PER_VILLAGE))
-		village_sites.append({"name": String(entry["name"]), "position": Vector3(centre.x, ground_map.height(centre.x, centre.y), centre.y)})
+		village_sites.append({"name": village_name, "position": Vector3(centre.x, ground_map.height(centre.x, centre.y), centre.y)})
 	cottage_count = cottages.size()
 	_place_in_chunks("Cottages", _painted_cottage(), cottages, null, COTTAGE_SIGHT)
 	_scatter_root = Node3D.new()

@@ -7,6 +7,9 @@ extends Node
 ## Needs a real renderer (not --headless). On a machine with no GPU:
 ##   xvfb-run -a godot --rendering-method mobile ...   with a software Vulkan driver.
 
+## Damage of each demo strike, in turn.
+const STRIKE_DAMAGE: Array[float] = [190.0, 300.0, 520.0]
+
 var _frames: PackedInt32Array = PackedInt32Array()
 var _out: String = "user://shot"
 var _frame: int = 0
@@ -121,7 +124,7 @@ func _apply_demo_damage() -> void:
 		var heading: Vector3 = (at - from).normalized()
 		plane.trace_parts(from, heading, 40.0, parts, distances)
 		if not parts.is_empty():
-			plane.show_bullet_strike(from, heading, parts, [190.0, 300.0, 520.0][shot % 3])
+			plane.show_bullet_strike(from, heading, parts, STRIKE_DAMAGE[shot % 3])
 
 
 ## fit=<item id>+<item id>+... gives the player every item and fits the

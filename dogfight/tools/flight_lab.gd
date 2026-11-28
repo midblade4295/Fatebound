@@ -238,7 +238,7 @@ func _pull_test(speed: float, stick: float) -> void:
 		if stalled_at < 0.0 and f.stall > 0.5:
 			stalled_at = float(i) * DT
 		if i == 60 or i == 180 or i == 360:
-			report += "  %ds: %.0f m/s %.1f g a=%.0f stall=%.2f pitch=%.0f" % [i / 60, f.airspeed, f.load_factor, rad_to_deg(f.alpha), f.stall, _pitch(f)]
+			report += "  %ds: %.0f m/s %.1f g a=%.0f stall=%.2f pitch=%.0f" % [floori(float(i) / 60.0), f.airspeed, f.load_factor, rad_to_deg(f.alpha), f.stall, _pitch(f)]
 	print("PULL stick %.1f from %3.0f m/s (%.0f mph): wing can give %.1f g; peak %.1f g, peak alpha %.0f of %.0f deg, %s |%s" % [stick, speed, speed * 2.237, available, peak_load, rad_to_deg(peak_alpha), rad_to_deg(f.stall_alpha()),
 			("STALLED at %.1f s" % stalled_at) if stalled_at >= 0.0 else "no stall", report])
 
@@ -380,7 +380,7 @@ func _touching(f: FlightDynamics) -> String:
 	var names: PackedStringArray = PackedStringArray()
 	for index: int in range(FlightDynamics.CONTACT_COUNT):
 		if f.is_touching(index as FlightDynamics.Contact):
-			names.append(FlightDynamics.Contact.keys()[index])
+			names.append(str(FlightDynamics.Contact.keys()[index]))
 	return ",".join(names)
 
 

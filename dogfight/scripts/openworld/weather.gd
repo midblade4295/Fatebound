@@ -45,9 +45,22 @@ const UPDRAFT: float = 7.0
 ## Storms form within this box of the map (x from, x to, z from, z to).
 const BOUNDS: Rect2 = Rect2(-34000.0, -34000.0, 46000.0, 68000.0)
 
-## x, z = where the middle is; y = radius (m); the rest is the storm's
-## strength now (0 forming or gone .. 1 at its height) and when it was born.
-var storms: Array[Dictionary] = []
+## One storm: where its middle is (x, z), its radius (m), when it was born
+## (on the world's clock) and its strength now: 0 forming or gone .. 1 at
+## its height.
+class Storm:
+	var x: float = 0.0
+	var z: float = 0.0
+	var radius: float = 4000.0
+	var born: float = 0.0
+	var strength: float = 0.0
+
+	## How far [param place] is from its middle, over the ground (m).
+	func distance_to(place: Vector3) -> float:
+		return Vector2(x - place.x, z - place.z).length()
+
+
+var storms: Array[Storm] = []
 ## The world's clock (s). Tests may set it.
 var clock: float = 0.0
 @export var world_seed: int = 1940
@@ -109,19 +122,19 @@ func _process(delta: float) -> void:
 ## middle of a storm at its height.
 func storm_at(place: Vector3) -> float:
 	var most: float = 0.0
-	for storm: Dictionary in storms:
+	for storm: Storm in storms:
 		most = maxf(most, _inside(storm, place))
 	return most
 
 
-## The storm nearest to [param place], or an empty dictionary.
-func nearest_storm(place: Vector3) -> Dictionary:
-	var nearest: Dictionary = {}
+## The storm nearest to [param place] that is worth the name, or null.
+func nearest_storm(place: Vector3) -> Storm:
+	var nearest: Storm = null
 	var nearest_distance: float = INF
-	for storm: Dictionary in storms:
-		if float(storm["strength"]) < 0.3:
+	for storm: Storm in storms:
+		if storm.strength < 0.3:
 			continue
-		var away: float = Vector2(float(storm["x"]) - place.x, float(storm["z"]) - place.z).length()
+		var away: float = storm.distance_to(place)
 		if away < nearest_distance:
 			nearest_distance = away
 			nearest = storm
@@ -136,7 +149,7 @@ func air_at(place: Vector3, exposed: float = 1.0) -> Array[Vector3]:
 	var turning: Vector3 = Vector3.ZERO
 	if exposed <= 0.0:
 		return [moving, turning]
-	for storm: Dictionary in storms:
+	for storm: Storm in storms:
 		var inside: float = _inside(storm, place)
 		if inside <= 0.0:
 			continue
@@ -149,8 +162,8 @@ func air_at(place: Vector3, exposed: float = 1.0) -> Array[Vector3]:
 				_noise.get_noise_3d(place.x, place.y + 3600.0, place.z + churn),
 				_noise.get_noise_3d(place.x + churn, place.y + 4500.0, place.z)) * GUST_SPIN * roughness
 		# The rain shaft comes down in the middle and the storm draws air up round it.
-		var out: float = Vector2(float(storm["x"]) - place.x, float(storm["z"]) - place.z).length() / float(storm["y"])
-		var strength: float = float(storm["strength"]) * exposed
+		var out: float = storm.distance_to(place) / storm.radius
+		var strength: float = storm.strength * exposed
 		var low: float = 1.0 - smoothstep(CLOUD_BASE * 2.0, CLOUD_TOP, place.y)
 		moving.y -= DOWNDRAFT * strength * low * (1.0 - smoothstep(CORE_SHARE * 0.5, CORE_SHARE, out))
 		moving.y += UPDRAFT * strength * smoothstep(CORE_SHARE, 0.6, out) * (1.0 - smoothstep(0.6, 1.0, out))
@@ -159,12 +172,11 @@ func air_at(place: Vector3, exposed: float = 1.0) -> Array[Vector3]:
 
 ## 0 outside a storm .. its strength in the middle of it, fading out over the
 ## last fifth of its radius and above its top.
-func _inside(storm: Dictionary, place: Vector3) -> float:
-	var strength: float = float(storm["strength"])
+func _inside(storm: Storm, place: Vector3) -> float:
+	var strength: float = storm.strength
 	if strength <= 0.0:
 		return 0.0
-	var radius: float = float(storm["y"])
-	var out: float = Vector2(float(storm["x"]) - place.x, float(storm["z"]) - place.z).length() / radius
+	var out: float = storm.distance_to(place) / storm.radius
 	if out >= 1.0 or place.y > CLOUD_TOP:
 		return 0.0
 	return strength * (1.0 - smoothstep(0.8, 1.0, out)) * (1.0 - smoothstep(CLOUD_TOP * 0.85, CLOUD_TOP, place.y))
@@ -174,34 +186,38 @@ func _inside(storm: Dictionary, place: Vector3) -> float:
 # The storms' lives
 # ---------------------------------------------------------------------------
 
-func _new_storm(born: float) -> Dictionary:
-	return {"x": _rng.randf_range(BOUNDS.position.x, BOUNDS.end.x), "z": _rng.randf_range(BOUNDS.position.y, BOUNDS.end.y),
-			"y": _rng.randf_range(RADIUS_RANGE.x, RADIUS_RANGE.y), "born": born, "strength": 0.0}
+func _new_storm(born: float) -> Storm:
+	var storm: Storm = Storm.new()
+	storm.x = _rng.randf_range(BOUNDS.position.x, BOUNDS.end.x)
+	storm.z = _rng.randf_range(BOUNDS.position.y, BOUNDS.end.y)
+	storm.radius = _rng.randf_range(RADIUS_RANGE.x, RADIUS_RANGE.y)
+	storm.born = born
+	return storm
 
 
 ## Puts a storm at its height over [param place] (missions and tests).
-func brew_storm_at(place: Vector3, radius: float = 4200.0) -> Dictionary:
-	var storm: Dictionary = storms[0]
-	storm["x"] = place.x
-	storm["z"] = place.z
-	storm["y"] = radius
-	storm["born"] = clock - LIFE * 0.3
+func brew_storm_at(place: Vector3, radius: float = 4200.0) -> Storm:
+	var storm: Storm = storms[0]
+	storm.x = place.x
+	storm.z = place.z
+	storm.radius = radius
+	storm.born = clock - LIFE * 0.3
 	_update_storms(0.0)
 	return storm
 
 
 func _update_storms(delta: float) -> void:
 	for index: int in range(storms.size()):
-		var storm: Dictionary = storms[index]
-		var age: float = clock - float(storm["born"])
+		var storm: Storm = storms[index]
+		var age: float = clock - storm.born
 		if age > LIFE:
 			storms[index] = _new_storm(clock)
 			storm = storms[index]
 			age = 0.0
-		storm["x"] = float(storm["x"]) + DRIFT.x * delta
-		storm["z"] = float(storm["z"]) + DRIFT.z * delta
+		storm.x += DRIFT.x * delta
+		storm.z += DRIFT.z * delta
 		var share: float = age / LIFE
-		storm["strength"] = smoothstep(0.0, 0.2, share) * (1.0 - smoothstep(0.8, 1.0, share))
+		storm.strength = smoothstep(0.0, 0.2, share) * (1.0 - smoothstep(0.8, 1.0, share))
 
 
 # ---------------------------------------------------------------------------
@@ -276,13 +292,11 @@ func _build_rain() -> void:
 
 func _show_weather(delta: float) -> void:
 	for index: int in range(storms.size()):
-		var storm: Dictionary = storms[index]
+		var storm: Storm = storms[index]
 		var cloud: MultiMeshInstance3D = _clouds[index]
-		var strength: float = float(storm["strength"])
-		cloud.visible = strength > 0.02
-		var radius: float = float(storm["y"])
-		cloud.position = Vector3(float(storm["x"]), CLOUD_BASE, float(storm["z"]))
-		cloud.scale = Vector3(radius, (CLOUD_TOP - CLOUD_BASE) * lerpf(0.35, 1.0, strength), radius)
+		cloud.visible = storm.strength > 0.02
+		cloud.position = Vector3(storm.x, CLOUD_BASE, storm.z)
+		cloud.scale = Vector3(storm.radius, (CLOUD_TOP - CLOUD_BASE) * lerpf(0.35, 1.0, storm.strength), storm.radius)
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return

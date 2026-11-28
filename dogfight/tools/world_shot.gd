@@ -48,9 +48,9 @@ func _set_up() -> void:
 		"start":
 			_world.foot_camera.yaw = plane.global_transform.basis.get_euler().y + 0.5
 		"talk":
-			var ops: Dictionary = _world.person_at("ops", "Hawkinge")
-			var figure: Node3D = ops["figure"]
-			var place: Vector3 = ops["position"]
+			var ops: OpenWorld.Person = _world.person_at("ops", "Hawkinge")
+			var figure: Node3D = ops.figure
+			var place: Vector3 = ops.position
 			_world.pilot.stand_at(place + Basis(Vector3.UP, figure.rotation.y) * Vector3(0.0, 0.0, -2.2), figure.rotation.y + PI)
 			_world.foot_camera.follow(_world.pilot)
 			_world.foot_camera.yaw = figure.rotation.y + PI + 0.35
@@ -73,8 +73,8 @@ func _set_up() -> void:
 			var place: Vector3
 			var heading: Vector3 = Vector3.FORWARD
 			if _shot == "storm":
-				var storm: Dictionary = _world.world_manager.weather.brew_storm_at(plane.global_position + Vector3(-9000.0, 0.0, 6000.0))
-				place = Vector3(float(storm["x"]) + float(storm["y"]) * 0.55, 1600.0, float(storm["z"]))
+				var storm: Weather.Storm = _world.world_manager.weather.brew_storm_at(plane.global_position + Vector3(-9000.0, 0.0, 6000.0))
+				place = Vector3(storm.x + storm.radius * 0.55, 1600.0, storm.z)
 			elif _shot == "raid":
 				var leader: PlaneActor = null
 				for slot: PilotSlot in _world.world_manager.get_roster():

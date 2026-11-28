@@ -55,7 +55,7 @@ func _run() -> void:
 # ---------------------------------------------------------------------------
 
 func _the_start() -> void:
-	_check(ProjectSettings.get_setting("application/run/main_scene") == GameSession.SCENE_WORLD, "the game starts in the open world, not a hangar menu")
+	_check(str(ProjectSettings.get_setting("application/run/main_scene")) == GameSession.SCENE_WORLD, "the game starts in the open world, not a hangar menu")
 	_check(_world.world.airfields.size() == 6, "six airfields (%d)" % _world.world.airfields.size())
 	_check(_world.world.village_sites.size() == 10, "ten villages (%d)" % _world.world.village_sites.size())
 	_check(_world.people.size() == 22, "an officer and a fitter at every station and someone in every village (%d)" % _world.people.size())
@@ -88,7 +88,7 @@ func _walking() -> void:
 
 
 func _first_mission() -> void:
-	var ops: Dictionary = _world.person_at("ops", "Hawkinge")
+	var ops: OpenWorld.Person = _world.person_at("ops", "Hawkinge")
 	await _walk_up_to(ops)
 	_check(_world.nearest_person() == ops, "the operations officer is within talking distance")
 	_check(_world.world_hud.action_caption().begins_with("TALK TO"), "and the button says so (%s)" % _world.world_hud.action_caption())
@@ -98,8 +98,8 @@ func _first_mission() -> void:
 	_check(_press_answer("Know your sector"), "he has the first story mission")
 	_check(_world.world_hud.is_talking() and _has_answer("I'll do it"), "a briefing, and the choice to take it")
 	_press_answer("I'll do it")
-	_check(_world.missions.is_active() and _world.missions.active["id"] == &"s1_know_your_sector", "the mission is taken")
-	_check(_world.missions.task().contains("Elmstead") and _world.missions.waypoint()["label"] == "Elmstead", "it says where to go, and the marker is on it")
+	_check(_world.missions.is_active() and MissionBook.id_of(_world.missions.active) == &"s1_know_your_sector", "the mission is taken")
+	_check(_world.missions.task().contains("Elmstead") and str(_world.missions.waypoint()["label"]) == "Elmstead", "it says where to go, and the marker is on it")
 	# Out to the aeroplane and up.
 	await _board()
 	_check(_world.mode == OpenWorld.Mode.FLYING and _world.chase_camera.camera.current, "in the cockpit, with the chase camera")
@@ -108,7 +108,7 @@ func _first_mission() -> void:
 	_fly_at(elmstead + Vector3(0.0, 500.0, 600.0), Vector3.FORWARD)
 	await _frames(30)
 	_check(_world.missions.stage == MissionRunner.Stage.REPORT, "flying over Elmstead does it")
-	_check(_world.missions.waypoint()["label"] == "Hawkinge" and _world.missions.task().contains("Report"), "now: back to Hawkinge to report")
+	_check(str(_world.missions.waypoint()["label"]) == "Hawkinge" and _world.missions.task().contains("Report"), "now: back to Hawkinge to report")
 	await _land_at("Hawkinge")
 	var gold: int = Profile.gold
 	await _walk_up_to(ops)
@@ -123,25 +123,25 @@ func _first_mission() -> void:
 
 
 func _storm_quest() -> void:
-	var whitlock: Dictionary = _world.person_at("villager", "Elmstead")
-	_check(whitlock.get("name", "") == "Dr Whitlock", "Dr Whitlock lives in Elmstead")
+	var whitlock: OpenWorld.Person = _world.person_at("villager", "Elmstead")
+	_check(whitlock != null and whitlock.name == "Dr Whitlock", "Dr Whitlock lives in Elmstead")
 	_world.talk_to(whitlock)
 	_check(_press_answer("The weather man"), "he has a side quest")
 	_press_answer("I'll do it")
-	_check(_world.missions.active.get("kind", "") == "storm", "taken")
+	_check(MissionBook.text(_world.missions.active, "kind") == "storm", "taken")
 	await _board()
 	var weather: Weather = _manager.weather
-	var storm: Dictionary = weather.nearest_storm(_plane.global_position)
-	_check(not storm.is_empty() and Vector2(float(storm["x"]) - _plane.global_position.x, float(storm["z"]) - _plane.global_position.z).length() < 30000.0, "there is a storm within reach")
-	_check(_world.missions.waypoint().get("label", "") == "Storm", "and the marker is on it")
+	var storm: Weather.Storm = weather.nearest_storm(_plane.global_position)
+	_check(storm != null and storm.distance_to(_plane.global_position) < 30000.0, "there is a storm within reach")
+	_check(str(_world.missions.waypoint().get("label", "")) == "Storm", "and the marker is on it")
 	# Into it, round and round in the rising air, hands off.
 	var lightest: float = 9.0
 	var heaviest: float = -9.0
 	var worst_bank: float = 0.0
 	var gusts: float = 0.0
 	for lap: int in range(9):
-		var radius: float = float(storm["y"])
-		var place: Vector3 = Vector3(float(storm["x"]) + radius * 0.66, 2600.0, float(storm["z"]))
+		var radius: float = storm.radius
+		var place: Vector3 = Vector3(storm.x + radius * 0.66, 2600.0, storm.z)
 		_fly_at(place, Vector3.FORWARD)
 		for _tick: int in range(330):
 			await get_tree().physics_frame
@@ -156,10 +156,10 @@ func _storm_quest() -> void:
 	_check(heaviest - lightest > 0.5, "and throws the aeroplane about (%.2f to %.2f g, hands off)" % [lightest, heaviest])
 	_check(worst_bank > 5.0, "rolling it (%.0f degrees at worst)" % worst_bank)
 	_check(_world.missions.stage == MissionRunner.Stage.REPORT and _world.missions.progress >= 40.0, "forty seconds of storm are recorded (%.0f)" % _world.missions.progress)
-	var clear: Vector3 = Vector3(float(storm["x"]) + float(storm["y"]) * 3.0, 1500.0, float(storm["z"]))
+	var clear: Vector3 = Vector3(storm.x + storm.radius * 3.0, 1500.0, storm.z)
 	if weather.storm_at(clear) == 0.0:
 		_check(weather.air_at(clear)[0] == Vector3.ZERO and weather.air_at(clear)[1] == Vector3.ZERO, "outside a storm the air is still")
-	_check(weather.air_at(Vector3(float(storm["x"]), 1500.0, float(storm["z"])), 0.0)[0] == Vector3.ZERO, "and an aeroplane standing on the ground feels none of it")
+	_check(weather.air_at(Vector3(storm.x, 1500.0, storm.z), 0.0)[0] == Vector3.ZERO, "and an aeroplane standing on the ground feels none of it")
 	await _land_at("Hawkinge")
 	var gold: int = Profile.gold
 	_check(_world.missions.can_report_to("villager", "Elmstead") and not _world.missions.can_report_to("ops", "Hawkinge"), "it is reported to him, not to operations")
@@ -171,7 +171,7 @@ func _storm_quest() -> void:
 
 func _the_raid() -> void:
 	Profile.finish_mission(&"s2_channel_patrol", 0)
-	var ops: Dictionary = _world.person_at("ops", "Hawkinge")
+	var ops: OpenWorld.Person = _world.person_at("ops", "Hawkinge")
 	await _walk_up_to(ops)
 	_world.talk_to(ops)
 	_check(_press_answer("Scramble"), "with the patrol flown, the raid is on offer")
@@ -205,7 +205,7 @@ func _the_raid() -> void:
 		if not slot.is_local and slot.team == Teams.Id.TEAM_BLUE and (slot.plane.is_engine_running() or not slot.plane.is_on_ground()):
 			starting += 1
 	_check(starting >= 1, "the squadron is starting up to follow (%d engines running)" % starting)
-	_check(_world.missions.waypoint().get("label", "") == "Raid", "the marker is on the raid")
+	_check(str(_world.missions.waypoint().get("label", "")) == "Raid", "the marker is on the raid")
 	for bomber: PlaneActor in bombers:
 		bomber._die(_plane)
 	await _frames(5)
@@ -223,7 +223,7 @@ func _the_raid() -> void:
 
 
 func _a_raid_that_gets_through() -> void:
-	var ops: Dictionary = _world.person_at("ops", "Manston")
+	var ops: OpenWorld.Person = _world.person_at("ops", "Manston")
 	_world.talk_to(ops)
 	_check(_press_answer("milk-train"), "Manston has its own trouble")
 	_press_answer("I'll do it")
@@ -245,9 +245,9 @@ func _a_raid_that_gets_through() -> void:
 
 
 func _the_workshop() -> void:
-	var fitter: Dictionary = _world.person_at("mechanic", "Hawkinge")
+	var fitter: OpenWorld.Person = _world.person_at("mechanic", "Hawkinge")
 	await _walk_up_to(fitter)
-	_check(_world.world_hud.action_caption() == "TALK TO %s" % String(fitter["name"]).to_upper(), "the fitter is outside the hangar")
+	_check(_world.world_hud.action_caption() == "TALK TO %s" % fitter.name.to_upper(), "the fitter is outside the hangar")
 	_world.world_hud.press_action()
 	var workshop: Button = _answer("workshop")
 	_check(workshop != null and not workshop.disabled, "with the aeroplane on the station he will open the workshop")
@@ -289,11 +289,11 @@ func _frames(count: int) -> void:
 
 
 ## Stands the pilot (on foot) a couple of paces in front of [param person].
-func _walk_up_to(person: Dictionary) -> void:
+func _walk_up_to(person: OpenWorld.Person) -> void:
 	if _world.mode == OpenWorld.Mode.FLYING:
 		_world.get_out()
-	var figure: Node3D = person["figure"]
-	var place: Vector3 = person["position"]
+	var figure: Node3D = person.figure
+	var place: Vector3 = person.position
 	_world.pilot.stand_at(place + Basis(Vector3.UP, figure.rotation.y) * Vector3(0.0, 0.0, -2.0), figure.rotation.y + PI)
 	await _frames(3)
 
