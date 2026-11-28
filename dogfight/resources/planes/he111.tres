@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="PlaneData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/plane_data.gd" id="1_plane"]
+[ext_resource type="AudioStream" path="res://assets/audio/engine_hurricane.wav" id="2_engine"]
+[ext_resource type="PackedScene" path="res://assets/models/he111.glb" id="3_model"]
+
+[resource]
+script = ExtResource("1_plane")
+engine_sound = ExtResource("2_engine")
+model = ExtResource("3_model")
+id = &"he111"
+display_name = "He 111"
+description = "A twin-engined bomber: slow, steady and carrying two tons of bombs."
+price = 0
+base_max_hp = 3000.0
+base_mass = 12000.0
+base_wing_area = 86.5
+base_span = 22.6
+base_power_kw = 2000.0
+base_drag = 0.0297
+base_max_lift = 1.4
+base_roll = 0.45
+base_critical_altitude = 6000.0
+base_altitude_power = 0.8
+body_color = Color(0.33, 0.39, 0.35, 1)
+camo_color = Color(0.25, 0.3, 0.28, 1)
+belly_color = Color(0.6, 0.76, 0.86, 1)
+nose_color = Color(0.3, 0.35, 0.32, 1)
+prop_blades = 3
+gear_folds_inward = true

@@ -691,7 +691,13 @@ func tow_home(place: Transform3D) -> void:
 	flight.aileron = 0.0
 	flight.elevator = 0.0
 	flight.rudder = 0.0
-	if gear_usable() and not _belly:
+	# The ground crew lower the wheels if there are two to lower (whether it
+	# came in with them up or down).
+	var legs_whole: bool = _gear_broken == 0 and not is_part_gone(Part.LEFT_WING) and not is_part_gone(Part.RIGHT_WING)
+	if legs_whole:
+		_belly = false
+		set_gear_down(true)
+	if gear_usable():
 		_stand_on_wheels(field)
 	else:
 		# A wreck is lifted off the lorry and set down on its belly.
@@ -1377,7 +1383,7 @@ func _fly(steer: Vector2, delta: float) -> void:
 	if weather != null:
 		# Rough air, and air that is going up or down. (A plane on the ground
 		# is in the lee of it: nobody is blown over standing still.)
-		var gusts: Array[Vector3] = weather.air_at(global_position, 1.0 - flight.weight_on_ground)
+		var gusts: Array[Vector3] = weather.air_at(global_position, 0.0 if _on_ground else clampf(1.0 - flight.weight_on_ground, 0.0, 1.0))
 		flight.air_velocity = gusts[0]
 		flight.air_spin = gusts[1]
 	_sense_ground(field)

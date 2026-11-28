@@ -64,6 +64,7 @@ var _rain: GPUParticles3D
 var _clear_fog: float = 0.00012
 var _clear_fog_color: Color = Color(0.68, 0.87, 1.0)
 var _clear_light: float = 1.0
+var _clear_ambient: float = 0.32
 var _flash: float = 0.0
 var _next_flash: float = 6.0
 
@@ -80,6 +81,7 @@ func _ready() -> void:
 	if environment != null:
 		_clear_fog = environment.fog_density
 		_clear_fog_color = environment.fog_light_color
+		_clear_ambient = environment.ambient_light_energy
 	if sun != null:
 		_clear_light = sun.light_energy
 	for index: int in range(STORMS):
@@ -297,7 +299,9 @@ func _show_weather(delta: float) -> void:
 		_flash = 1.0
 	_flash = maxf(_flash - delta * 5.0, 0.0)
 	if environment != null:
-		environment.fog_density = lerpf(_clear_fog, 0.0026, here)
-		environment.fog_light_color = _clear_fog_color.lerp(Color(0.33, 0.36, 0.43), here).lerp(Color(0.95, 0.96, 1.0), _flash * here)
+		environment.fog_density = lerpf(_clear_fog, 0.0045, here)
+		environment.fog_light_color = _clear_fog_color.lerp(Color(0.21, 0.24, 0.30), here).lerp(Color(0.95, 0.96, 1.0), _flash * here)
+		environment.background_energy_multiplier = lerpf(1.0, 0.45, here)
+		environment.ambient_light_energy = lerpf(_clear_ambient, _clear_ambient * 0.6, here)
 	if sun != null:
 		sun.light_energy = lerpf(_clear_light, 0.3, here) + _flash * here * 2.0

@@ -10,6 +10,12 @@ const PLANES: Array[PlaneData] = [
 	preload("res://resources/planes/mustang.tres"),
 ]
 
+## The enemy's aeroplanes. Nobody buys these: missions bring them.
+const ENEMY_PLANES: Array[PlaneData] = [
+	preload("res://resources/planes/bf109.tres"),
+	preload("res://resources/planes/he111.tres"),
+]
+
 const CARDS: Array[ComponentCard] = [
 	preload("res://resources/cards/gun_browning_303.tres"),
 	preload("res://resources/cards/gun_browning_m2.tres"),
@@ -70,6 +76,9 @@ static func find_card(card_id: StringName) -> ComponentCard:
 
 static func find_plane(plane_id: StringName) -> PlaneData:
 	for plane: PlaneData in PLANES:
+		if plane.id == plane_id:
+			return plane
+	for plane: PlaneData in ENEMY_PLANES:
 		if plane.id == plane_id:
 			return plane
 	return null

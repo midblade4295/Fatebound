@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="PlaneData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/plane_data.gd" id="1_plane"]
+[ext_resource type="AudioStream" path="res://assets/audio/engine_mustang.wav" id="2_engine"]
+[ext_resource type="PackedScene" path="res://assets/models/bf109.glb" id="3_model"]
+
+[resource]
+script = ExtResource("1_plane")
+engine_sound = ExtResource("2_engine")
+model = ExtResource("3_model")
+id = &"bf109"
+display_name = "Bf 109"
+description = "The Luftwaffe's fighter: fast in a dive, hard to follow in a climb, and on a narrow undercarriage."
+price = 0
+base_max_hp = 900.0
+base_mass = 2600.0
+base_wing_area = 16.2
+base_span = 9.87
+base_power_kw = 876.0
+base_drag = 0.029
+base_max_lift = 1.45
+base_roll = 1.0
+base_critical_altitude = 4500.0
+base_altitude_power = 1.0
+body_color = Color(0.36, 0.42, 0.37, 1)
+camo_color = Color(0.27, 0.33, 0.3, 1)
+belly_color = Color(0.62, 0.78, 0.88, 1)
+nose_color = Color(0.98, 0.84, 0.2, 1)
+prop_blades = 3
+gear_folds_inward = false

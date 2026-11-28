@@ -1,6 +1,15 @@
-# Squadron Skies 5v5 (working title)
+# Squadron Skies (working title)
 
-Stylized 5v5 WWII dogfighting for landscape phones, built in Godot 4
+**Since 0.18.0 the game is an open world**: an 80 km stretch of the Channel
+coast in 1940, six airfields and ten villages, where the pilot walks to their
+aeroplane, takes work from the people they meet, flies through storms and
+lives one pilot's war. See **Open world** below and the full design in
+[`docs/OPEN_WORLD_DESIGN.md`](docs/OPEN_WORLD_DESIGN.md). Everything after
+that section describes the flying, damage and ground handling the world is
+built on, and the 5v5 arena it grew from (still in the code and the tests,
+no longer reachable from the game).
+
+Stylized WWII dogfighting for landscape phones, built in Godot 4
 (GDScript, Mobile renderer). It looks like a cartoon and flies like an
 aeroplane: every plane is a rigid body in real gravity that can loop, roll,
 stall and spin, in air that thins with height, on wheels that bounce, swing
@@ -19,7 +28,9 @@ project in `../godot`; open `dogfight/project.godot` directly.
 
 - Engine: written and tested on Godot **4.7.2**. Uses typed dictionaries and
   physics interpolation, so 4.4 is the practical minimum.
-- Flow: `MainMenu` (Hangar) -> `MatchLobby` -> `DogfightArena5v5` -> Hangar.
+- Flow: the game opens in `scenes/world/OpenWorld.tscn` and stays there. (The
+  old flow, `MainMenu` (Hangar) -> `MatchLobby` -> `DogfightArena5v5`, is only
+  used by the tests now; the hangar screen lives on as the fitter's workshop.)
 - Offline today: 1 player + 9 bots. The scene/script split is laid out for
   `MultiplayerSpawner` / `MultiplayerSynchronizer`, but **no online session code
   exists yet and nothing has been tested with a second peer**.
@@ -27,7 +38,57 @@ project in `../godot`; open `dogfight/project.godot` directly.
 Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
 `docs/coast_fields.png`, `docs/takeoff.png`, `docs/hangar.png`,
 `docs/three_fighters.png`, `docs/field_landing.png`,
-`docs/wheels_on_ground.png`.
+`docs/wheels_on_ground.png`; the open world: `docs/world_start.png`,
+`docs/world_briefing.png`, `docs/world_storm.png`, `docs/world_raid.png`,
+`docs/world_workshop.png`, `docs/world_country.png`, `docs/german_aircraft.png`.
+
+## Open world
+
+- **The map** (`tools/blender/open_world.py` -> `assets/models/world/`):
+  80 km of coast north to south, 47–50 km inland to the chalk cliffs, on a
+  125 m grid cut into 70 tiles. Six airfields with their real-scale runway
+  triangles (Hawkinge, Lympne, Manston, Detling, West Malling, Biggin Hill)
+  and ten villages, each levelled into the hills, with their names in
+  `world_ground.json`. `WorldBuilder` (a subclass of the arena's builder)
+  loads it in about two seconds and grows trees and boulders in 1.2 km squares
+  round the camera as it moves, from each square's own seed, clearing them
+  behind it.
+- **On foot** (`FootPilot`, `FootCamera`, `Figure`): the game starts with
+  the pilot beside their aeroplane on the apron of the station they are based
+  at. The stick walks them, a drag looks round. One big button does whatever
+  can be done here: **GET IN** beside the aeroplane, **GET OUT** when it is
+  stopped on the ground with the throttle closed, **TALK TO ...** beside a
+  person. Where you get out on one of your own airfields becomes your base.
+- **Stations**: every airfield has an operations hut you can walk into, with
+  its officer at the desk, and a fitter outside the first hangar. Talking to
+  the fitter, with your aeroplane on his station, opens the **workshop**: the
+  old hangar screen laid over the world. The aeroplane outside is refitted as
+  things are bought and fitted (`PlaneActor.refit`). There is no other menu.
+- **Missions** (`MissionBook` is the data, `MissionRunner` runs one at a time):
+  circuits, patrols, raids to intercept (the rest of the squadron takes off
+  with you), storm flights and ferry flights. Each is taken in conversation,
+  shown on screen with a gold marker for where to go, and reported in person
+  to whoever is owed the news, which pays it. Losing the aeroplane, or a raid
+  getting through, fails it; it can be taken again. Built: the four missions
+  of chapter 1 (July 1940, Hawkinge) and three side quests, including the
+  weather man who wants his instrument flown through a storm.
+- **Weather** (`Weather`): three storm cells at a time, 3–5 km across, from
+  550 m to 6.5 km up, that form, drift and die over fifteen minutes. The
+  flight model now flies in moving air (`FlightDynamics.air_velocity`,
+  `air_spin`): inside a storm the gusts change each wing's angle of attack,
+  so the aeroplane is thrown about and rolled, the core is a downdraft of up
+  to 17 m/s, the edge rises. Rain, fog down to a few hundred metres, and
+  lightning. A plane standing on the ground is not affected.
+- **The enemy**: a Bf 109 E and an He 111 to their real dimensions
+  (`tools/blender/warbirds.py` now builds twins too: engines in nacelles on
+  the wings, a glazed nose). 109s are flown by the arena's bot pilots;
+  bombers by `BomberController`, straight and level along their route.
+- **Losing the aeroplane**: the bounty and (uninsured) the aeroplane are
+  lost as before; a few seconds later the pilot is on their base's apron
+  with whatever they fly now.
+- **Not built yet** (designed in `docs/OPEN_WORLD_DESIGN.md`): chapters 2–9,
+  most side quests, bomber gunners, night, low cloud, the French coast. The
+  open world is offline and single-player.
 
 ## Controls
 
@@ -38,6 +99,7 @@ Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
 | Fire | FIRE button (hold) | Space |
 | Throttle | lever beside the buttons (stays where you leave it) | R / F or PgUp / PgDn |
 | Engine start / stop | ENGINE button (lamp = running) | I |
+| Get in, get out, talk (open world) | the big button at the bottom of the screen | X or Enter |
 | Undercarriage up / down | GEAR button (lamp = down) | G |
 
 It is a real stick. Sideways does not turn the plane, it rolls it: to turn,
@@ -104,14 +166,16 @@ ground.
 ```
 dogfight/
 ├─ project.godot                 1920x1080, canvas_items + expand, sensor landscape, Mobile renderer
-├─ assets/models/                hurricane.glb, spitfire.glb, mustang.glb (generated by tools/blender/warbirds.py)
+├─ assets/models/                hurricane.glb, spitfire.glb, mustang.glb, bf109.glb, he111.glb (tools/blender/warbirds.py)
+├─ assets/models/world/          world_terrain.glb, world_ground.json (tools/blender/open_world.py)
 ├─ assets/audio/                 engine loops, gun shots, whiz, impacts ... (cut by tools/audio/)
 ├─ resources/
 │  ├─ cards/*.tres               15 items: 3 guns and 12 components (ComponentCard)
 │  ├─ planes/*.tres              Hurricane (free), Spitfire (1,500 gold), P-51 Mustang (4,000 gold)
 │  └─ env/arena_environment.tres sky, ambient, fog, glow, tonemap
 ├─ scenes/
-│  ├─ menu/MainMenu.tscn         Hangar
+│  ├─ world/OpenWorld.tscn       the game
+│  ├─ menu/MainMenu.tscn         Hangar (also the fitter's workshop)
 │  ├─ lobby/MatchLobby.tscn
 │  ├─ arena/DogfightArena5v5.tscn
 │  ├─ actors/PlaneActor.tscn
@@ -126,13 +190,15 @@ dogfight/
 │  ├─ combat/    bullet_system.gd, midair_collisions.gd
 │  ├─ audio/     plane_audio.gd, battle_audio.gd, sound_tools.gd
 │  ├─ camera/    chase_camera.gd
-│  ├─ control/   player_controller.gd, squad_ai.gd, squad_blackboard.gd
+│  ├─ control/   player_controller.gd, squad_ai.gd, squad_blackboard.gd, bomber_ai.gd
 │  ├─ match/     match_manager_5v5.gd, pilot_slot.gd, dogfight_arena.gd
-│  ├─ world/     arena_builder.gd, airfield.gd, ground_map.gd
+│  ├─ world/     arena_builder.gd, world_builder.gd, airfield.gd, ground_map.gd
 │  ├─ fx/        toon_materials.gd, explosion_fx.gd, debris.gd
 │  ├─ ui/        hud.gd, hud_world_overlay.gd, radar.gd, touch_flight_stick.gd,
 │  │             throttle_lever.gd, action_button.gd, ui_style.gd
-│  └─ menu/      main_menu.gd, card_view.gd, match_lobby.gd
+│  ├─ menu/      main_menu.gd, card_view.gd, match_lobby.gd
+│  └─ openworld/ open_world.gd, world_manager.gd, foot_pilot.gd, foot_camera.gd, figure.gd,
+│                world_hud.gd, waypoint_marker.gd, mission_book.gd, mission_runner.gd, weather.gd
 ├─ shaders/      toon_plane.gdshader, toon_plane_damage.gdshader, bullet_trail.gdshader, bullet_hole.gdshader, coast_terrain.gdshader, coast_water.gdshader, coast_foliage.gdshader, cloud.gdshader
 ├─ tests/        headless test scenes (see "Tests")
 └─ tools/        run_tests.sh, screenshot + model preview scenes, blender/
@@ -883,6 +949,7 @@ GODOT=/path/to/godot tools/run_tests.sh            # add --strict to make typing
 | `TestGroundOps` | everyone starts parked on their own runway, standing on three wheels at rest; the guns and an open throttle do nothing with the engine off; the ENGINE and throttle keys work; left to itself the plane swings left under power; steered, with the tail lifted and the stick eased back at flying speed, it flies off after a believable length of runway and not before flying speed; nothing jumps as the wheels leave (pitch, climb rate, acceleration and height are measured tick by tick); wheels-down drag; throttling back slows it; landings flown by a pilot who flares: gentle, firm, wheels-up, and what they break; fourteen arrivals dropped onto the runway at set sink rates, nose angles and banks, judged by what the contact did (nothing, strained wings, one leg, both legs, propeller, wingtip scraped or torn off, destroyed); braking to a stop; repairs at home including new parts, legs and propeller, a wreck jacked back onto its wheels; a plane stopped on the enemy's airfield is lost, and so is a bot that runs off its airfield and stops out in the country; bots left alone take off undamaged and raise their wheels |
 | `TestAirframes` | each of the three planes, built from its own model as the game builds it: span, wheel track and propeller match the published figures to within 4 cm; shown at real size; the Mustang has four blades; the centre of gravity is 1.6 to 2.0 m above the wheels and they are a little ahead of it; it sits 10.5 to 13.5 degrees nose-up; the propeller clears the ground with the tail up; how far it must lean to touch a wingtip; the Spitfire's wheels fold outward and the others' inward; a full-power run-up on the brakes; then, with the hands and feet every plane has on the ground, the stick held hard over either way at 13, 22, 34, 49 and 67 mph: it turns, leans no more than a few degrees and never touches a wingtip or the propeller; and braked hard from a landing run with the tail up it stops without going on its nose |
 | `TestFieldLanding` | three sorties by a scripted player with the bots stood down. A landing in a field well away from both airfields: the plane survives with its undercarriage and propeller, each wheel is within 8 cm of the terrain that is drawn, it sits on its tail wheel; there is no landing menu, only the tow menu; the fee is 60 gold plus 30 a kilometre; paid, it comes out of the bounty first and the pilot's gold after, the plane is on its own airfield, engine stopped, with the same damage and fuel, it cannot be towed twice, and the landing menu takes over. Wheels up in a field: it slides in and bends its propeller, is towed home on its belly, and is jacked up and mended there. With 20 gold: the tow is refused and nothing is charged, ABANDON ends the sortie lost and the screen says so. Meanwhile a plane flown at the cliffs from the sea is destroyed at the cliff |
+| `TestOpenWorld` | the game starts in the open world on foot beside the aeroplane at Hawkinge (wheels on the ground), with six airfields, ten villages and 22 people; the stick walks the pilot away from the camera; the operations officer offers the first story mission and not the second; taken, it is flown over Elmstead, landed, reported in person for 150 gold, and opens the next; the weather man's quest brews a storm, the aeroplane flown hands-off inside it is thrown about (more than 0.5 g of difference, gusts over 4 m/s) until forty seconds are recorded, still air outside and on the ground, reported to him not to operations; the raid: three He 111s with no forward guns and two 109s appear only when the pilot boards, three of the squadron start up on the runway, the bombers hold their height and come on toward Hawkinge, all shot down it is done and the kills are in the bounty, reported for 500 gold and everything it brought is cleared away; a raid that reaches Manston fails its mission, which can be taken again; the fitter opens the workshop only with the aeroplane on his station, a Browning .50 bought and fitted appears on the aeroplane outside, DONE closes it; the aeroplane is lost and the pilot is back on the apron with another |
 | `TestCollisions` | box-overlap maths; a wingtip clip damages only the wingtips; a head-on destroys both; a pass three metres apart does nothing; team-mates can collide |
 | `TestPlayerFlow` | 1 player + 9 bots through Input actions and touch events: both fitted guns fire, the stick rolls the plane and pulling turns it, the right pedal skids the nose and it straightens when let go, with one gun taken off one gun fires, a drag on open sky swings the view while the plane flies straight on and the view returns by itself, a finger on the stick does not turn the camera, a crash kills: no new plane, BLUE a pilot short, the sortie ends lost and the screen says so |
 | `TestSortie` | three sorties by a scripted player with the bots stood down: five kills build a bounty of 100, 120, 150, 200 and 300; the sky is announced clear but the sortie goes on; shot up and short of fuel the plane is landed, the menu comes up with a price for repairs, for fuel and for both; REPAIR is paid from the bounty and only repairs are done, then fuel, neither twice; a bill that cannot be met is not run up, and the pilot's own gold pays when the bounty runs out; CASH OUT banks the bounty and ends the sortie. Then a Spitfire, uninsured: killed, the bounty and the Spitfire are lost and the fittings are not. Then insured: the premium is paid at take-off and the Spitfire survives its loss |
@@ -892,7 +959,8 @@ GODOT=/path/to/godot tools/run_tests.sh            # add --strict to make typing
 Development tools, not tests: `tools/flight_lab.gd` (the flight model on its
 own, in the air and on its wheels: `godot --headless --path . -s res://tools/flight_lab.gd -- air` or `-- ground`),
 `tools/TakeoffTrace.tscn` (a scripted take-off or landing, printed tick by
-tick) and `tools/CheckScripts.tscn` (loads every script to show parse
+tick), `tools/WorldShot.tscn` (pictures of the open world: `shot=start`,
+`talk`, `storm`, `raid`, `workshop` or `country`) and `tools/CheckScripts.tscn` (loads every script to show parse
 errors).
 
 These run headless, so they prove rules and wiring, not feel. Screens were also

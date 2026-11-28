@@ -9,10 +9,14 @@ signal dialog_closed
 
 const TOAST_TIME: float = 4.5
 
+## The marker over wherever the mission in hand wants the pilot to go.
+var waypoint: WaypointMarker
+
 var _action_button: Button
 var _action: Callable
 var _place_label: Label
 var _task_label: Label
+var _task_backing: PanelContainer
 var _toast_label: Label
 var _toast_time: float = 0.0
 var _dialog: PanelContainer
@@ -30,11 +34,21 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	waypoint = WaypointMarker.new()
+	waypoint.name = "Waypoint"
+	root.add_child(waypoint)
 	_place_label = _label(root, 30, UiStyle.WHITE)
 	_across_the_top(_place_label, 22.0)
 
 	_task_label = _label(root, 24, UiStyle.GOLD)
-	_task_label.position = Vector2(36.0, 250.0)
+	# Below the corner panel and the damage diagram, on a dark backing.
+	_task_backing = PanelContainer.new()
+	_task_backing.add_theme_stylebox_override(&"panel", UiStyle.panel(Color(UiStyle.NAVY, 0.72), 16))
+	_task_backing.position = Vector2(30.0, 372.0)
+	_task_backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_task_backing.visible = false
+	root.add_child(_task_backing)
+	_task_label.reparent(_task_backing)
 	_task_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_task_label.custom_minimum_size = Vector2(560.0, 0.0)
@@ -124,6 +138,7 @@ func show_place(place: String) -> void:
 
 func show_task(task: String) -> void:
 	_task_label.text = task
+	_task_backing.visible = task != ""
 
 
 ## A line of news in the middle of the screen for a few seconds.

@@ -8,7 +8,7 @@ config_version=5
 
 config/name="Squadron Skies 5v5"
 config/description="Stylized 5v5 WWII arcade dogfighting with card-based progression."
-run/main_scene="res://scenes/menu/MainMenu.tscn"
+run/main_scene="res://scenes/world/OpenWorld.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 

@@ -54,7 +54,12 @@ const EXTRA_HIT_NODES: Dictionary[StringName, int] = {
 	&"StabiliserR": PlaneActor.Part.TAIL,
 	&"WingTipExtL": PlaneActor.Part.LEFT_WINGTIP,
 	&"WingTipExtR": PlaneActor.Part.RIGHT_WINGTIP,
+	# A twin's engines are on its wings.
+	&"NacelleL": PlaneActor.Part.ENGINE,
+	&"NacelleR": PlaneActor.Part.ENGINE,
 }
+## A twin-engined aeroplane's other propeller (the first is PropellerMesh).
+const SECOND_PROPELLER: StringName = &"PropellerMeshB"
 ## Parts that trail smoke when damaged (and keep smoking from the stump once gone).
 const SMOKING_PARTS: Array[PlaneActor.Part] = [
 	PlaneActor.Part.ENGINE, PlaneActor.Part.FUSELAGE, PlaneActor.Part.LEFT_WING,
@@ -161,6 +166,7 @@ var _pieces: Array[Node3D] = []
 var _rest_bases: Array[Basis] = []
 var _any_detached: bool = false
 var _propeller: Node3D
+var _second_propeller: Node3D
 var _prop_radius: float = 0.0
 ## The patch under each wheel (left, right, tail), where each wheel's tyre
 ## meets the ground in this node's own space, and the ground under the plane
@@ -212,6 +218,8 @@ func _process(delta: float) -> void:
 	_prop_speed = lerpf(_prop_speed, _prop_target, 1.0 - exp(-2.5 * delta))
 	if _propeller != null:
 		_propeller.rotate_z(_prop_speed * delta)
+	if _second_propeller != null and is_instance_valid(_second_propeller):
+		_second_propeller.rotate_z(-_prop_speed * delta)
 	if _prop_disc != null:
 		_prop_disc.visible = _prop_speed > 16.0
 	for index: int in range(_muzzle_flashes.size()):
@@ -317,6 +325,7 @@ func build(data: PlaneData, team: Teams.Id, fittings: Array[ComponentCard] = [])
 	_apply_gear(maxf(shown_deploy, 0.0))
 	_build_wheel_shadows()
 	_propeller = _find_propeller()
+	_second_propeller = _model.find_child(SECOND_PROPELLER, true, false) as Node3D
 	_prop_radius = _measure_propeller()
 	if _propeller != null and _prop_broken:
 		_propeller.scale = BROKEN_PROP_SCALE

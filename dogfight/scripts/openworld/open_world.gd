@@ -32,6 +32,8 @@ var plane: PlaneActor
 ## Everybody who can be talked to: {kind, name, position, site, figure}.
 var people: Array[Dictionary] = []
 
+var missions: MissionRunner
+
 var _workshop: Node
 var _return_time: float = -1.0
 
@@ -58,10 +60,21 @@ func _ready() -> void:
 	pilot.airfields = world.airfields
 	pilot.ground_map = world.ground_map
 	add_child(pilot)
+	# The pilot stands on the land by arithmetic, as the aeroplanes do; only
+	# buildings get in the way.
+	for ground: StaticBody3D in world.ground_bodies:
+		pilot.add_collision_exception_with(ground)
 	foot_camera = FootCamera.new()
 	foot_camera.name = "FootCamera"
 	foot_camera.ground_map = world.ground_map
 	add_child(foot_camera)
+	missions = MissionRunner.new()
+	missions.name = "Missions"
+	missions.manager = world_manager
+	missions.world = world
+	missions.weather = world_manager.weather
+	add_child(missions)
+	missions.failed.connect(func(reason: String) -> void: world_hud.toast("Mission failed. %s" % reason))
 	world_manager.player_down.connect(_on_player_down)
 	world_manager.banked.connect(func(gold: int) -> void: world_hud.toast("Bounty banked: +%d gold" % gold))
 	world_manager.recovered.connect(func(_cost: int) -> void: world_hud.blink())
@@ -79,6 +92,12 @@ func _process(delta: float) -> void:
 		pilot.can_walk = not world_hud.is_talking() and _workshop == null
 	_offer_what_can_be_done()
 	world_hud.show_place(_place_name())
+	world_hud.show_task(missions.task())
+	var goal: Dictionary = missions.waypoint()
+	world_hud.waypoint.shown = not goal.is_empty() and _workshop == null
+	if not goal.is_empty():
+		world_hud.waypoint.place = goal["position"]
+		world_hud.waypoint.caption = String(goal["label"])
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +107,7 @@ func _process(delta: float) -> void:
 ## True when the aeroplane is standing still on the ground: the only time a
 ## pilot can climb out of it.
 func can_get_out() -> bool:
-	return mode == Mode.FLYING and plane.alive and plane.is_on_ground() and plane.speed <= GET_OUT_SPEED \
+	return mode == Mode.FLYING and plane.alive and plane.is_on_ground() and plane.velocity.length() <= GET_OUT_SPEED \
 			and plane.input.throttle <= PlaneActor.BRAKE_THROTTLE
 
 
@@ -113,6 +132,7 @@ func board() -> void:
 	chase_camera.camera.current = true
 	chase_camera.snap_to_target()
 	plane.audio.cockpit = true
+	missions.on_boarded()
 
 
 ## Puts the pilot on the ground beside the aeroplane, engine stopped.
@@ -186,15 +206,48 @@ func talk_to(person: Dictionary) -> void:
 		"mechanic":
 			_talk_to_mechanic(person)
 		"ops":
-			_talk_to_ops(person)
+			_talk_about_missions(person, "%s  -  Operations, %s" % [person["name"], WorldBuilder.spoken(String(person["site"]))],
+					"Nothing on the board for you at present. Keep your aircraft serviceable and your eyes on the sun.")
 		_:
-			world_hud.talk(String(person["name"]), "Lovely day for it. Mind the cows if you put down in the top field.", [{"label": "Good day"}])
+			_talk_about_missions(person, "%s, %s" % [person["name"], person["site"]],
+					SMALL_TALK[absi(hash(person["site"])) % SMALL_TALK.size()])
 
 
-func _talk_to_ops(person: Dictionary) -> void:
-	world_hud.talk("%s  -  Operations, %s" % [person["name"], WorldBuilder.spoken(String(person["site"]))],
-			"Nothing on the board for you yet. Get to know the aeroplane: take her up and bring her back in one piece.",
-			[{"label": "Right-o"}])
+## What someone has to say about work: a mission to report to them, the one
+## in hand, or the ones they have to give.
+func _talk_about_missions(person: Dictionary, heading: String, nothing: String) -> void:
+	var kind: String = person["kind"]
+	var site: String = person["site"]
+	var answers: Array[Dictionary] = []
+	var text: String = nothing
+	if missions.can_report_to(kind, site):
+		text = "You are back. Well?"
+		answers.append({"label": "Report: %s" % missions.active["title"], "action": _report_mission.bind(heading)})
+	elif missions.is_active():
+		text = "You have your orders already: %s. See them through." % missions.active["title"]
+		answers.append({"label": "I cannot do it. Scrub the mission.", "action": missions.abandon})
+	else:
+		var offered: Array[Dictionary] = MissionBook.on_offer(kind, site)
+		if not offered.is_empty():
+			text = "I have something for you." if kind == "ops" else "I wonder if you could help me."
+		for mission: Dictionary in offered:
+			answers.append({"label": "%s%s   (%d gold)" % ["STORY:  " if mission["story"] else "", mission["title"], mission["reward"]],
+					"action": _brief_mission.bind(mission, heading)})
+	answers.append({"label": "Goodbye"})
+	world_hud.talk(heading, text, answers)
+
+
+func _brief_mission(mission: Dictionary, heading: String) -> void:
+	world_hud.talk("%s  -  %s" % [String(mission["title"]).to_upper(), heading], String(mission["briefing"]),
+			[{"label": "I'll do it", "action": missions.accept.bind(mission["id"])}, {"label": "Not now"}])
+
+
+func _report_mission(heading: String) -> void:
+	var mission: Dictionary = missions.active
+	var reward: int = missions.report()
+	if reward <= 0:
+		return
+	world_hud.talk("%s  -  %s" % [String(mission["title"]).to_upper(), heading], "%s\n\n+%d gold" % [mission["debrief"], reward], [{"label": "Thank you"}])
 
 
 func _talk_to_mechanic(person: Dictionary) -> void:
@@ -280,9 +333,17 @@ func _on_dialog_closed() -> void:
 # People and places
 # ---------------------------------------------------------------------------
 
+const SMALL_TALK: Array[String] = [
+	"Lovely day for it. Mind the cows if you put down in the top field.",
+	"We watch you all go over every morning and we count you back in the evening.",
+	"My boy is in the Navy. You look after yourselves up there.",
+	"They came over last night. Went for the railway, missed, and killed a horse.",
+]
 const OFFICERS: Array[String] = ["Sqn Ldr Hale", "Flt Lt Marsh", "Wg Cdr Ashdown", "Flt Lt Pryce", "Sqn Ldr Carew", "Gp Capt Fenwick"]
 const FITTERS: Array[String] = ["Chiefy Briggs", "Corporal Tate", "Sergeant Mull", "Chiefy Rowe", "Corporal Finch", "Sergeant Okafor"]
-const VILLAGERS: Array[String] = ["Mrs Dalloway", "Old Tom", "The Vicar", "Dr Whitlock", "Farmer Giles", "Miss Pettigrew", "The Postmistress", "Constable Reed", "Mr Hobbs", "Nell the Landgirl"]
+## One for each village, in the map's order: Elmstead has the weather man
+## and Chalkwell the postmistress (see MissionBook).
+const VILLAGERS: Array[String] = ["Dr Whitlock", "The Postmistress", "Old Tom", "The Vicar", "Farmer Giles", "Miss Pettigrew", "Mrs Dalloway", "Constable Reed", "Mr Hobbs", "Nell the Landgirl"]
 
 
 func _people_the_stations() -> void:

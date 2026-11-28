@@ -23,6 +23,12 @@ signal player_down
 
 var world: WorldBuilder
 var weather: Weather
+## Where each aeroplane a mission brought starts in the air, and the route
+## of each that is a bomber, by seat number.
+var _air_starts: Dictionary[int, Transform3D] = {}
+var _routes: Dictionary[int, Array] = {}
+var _next_index: int = 0
+var _wingmen: int = 0
 
 
 func _ready() -> void:
@@ -55,6 +61,20 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 
 
+## There is no end to the world: nothing finishes it, whoever is shot down.
+func _finish_match() -> void:
+	pass
+
+
+## The ground crew are wanted when there is something for them to do: the
+## aeroplane is hurt or thirsty, or there is a bounty to bank.
+func can_service() -> bool:
+	if not super.can_service():
+		return false
+	var plane: PlaneActor = local_slot().plane
+	return plane.needs_service() or bounty > 0 or plane.service_orders != 0
+
+
 ## The airfield the player is based at.
 func home_base() -> Airfield:
 	if world == null:
@@ -75,6 +95,10 @@ func _spawn_plane(slot: PilotSlot) -> void:
 ## The player's own plane stands on the apron of the airfield they are based
 ## at; anyone else's lines up on the runway as in the arena.
 func _place_plane(slot: PilotSlot, force: bool) -> bool:
+	if _air_starts.has(slot.index):
+		slot.plane.respawn(_air_starts[slot.index])
+		slot.plane.set_gear_down(false)
+		return true
 	var field: Airfield = home_base()
 	if not slot.is_local or field == null:
 		return super._place_plane(slot, force)
@@ -91,6 +115,102 @@ func _recovery_field(player: PilotSlot) -> Airfield:
 func _recovery_stand(field: Airfield, _player: PilotSlot) -> Transform3D:
 	Profile.set_home_base(field.site_name)
 	return field.apron_transform()
+
+
+# ---------------------------------------------------------------------------
+# Aeroplanes that missions bring
+# ---------------------------------------------------------------------------
+
+## Puts another aeroplane into the world, already flying at [param place]
+## (nose along its -Z) with a fighter pilot of [param skill] (0..1) in it.
+## Returns its seat.
+func add_fighter(data: PlaneData, team: Teams.Id, pilot: String, place: Transform3D, skill: float) -> PilotSlot:
+	var slot: PilotSlot = _new_seat(data, team, pilot)
+	slot.bot_skill = skill
+	slot.grade = 2
+	_air_starts[slot.index] = place
+	_spawn_plane(slot)
+	return slot
+
+
+## The same, standing on the runway of the player's airfield, to take off
+## with them: the rest of the squadron.
+func add_wingman(data: PlaneData, pilot: String, skill: float) -> PilotSlot:
+	var slot: PilotSlot = _new_seat(data, Teams.Id.TEAM_BLUE, pilot)
+	slot.bot_skill = skill
+	slot.grade = 3
+	slot.seat = 1 + _wingmen
+	_wingmen += 1
+	_spawn_plane(slot)
+	return slot
+
+
+## A bomber, already flying at [param place], that will fly [param route]
+## and nothing else.
+func add_bomber(data: PlaneData, team: Teams.Id, pilot: String, place: Transform3D, route: Array[Vector3]) -> PilotSlot:
+	var slot: PilotSlot = _new_seat(data, team, pilot)
+	_air_starts[slot.index] = place
+	_routes[slot.index] = route
+	_spawn_plane(slot)
+	return slot
+
+
+## Takes an aeroplane a mission brought out of the world again.
+func remove_plane(slot: PilotSlot) -> void:
+	if slot == null or slot.is_local or not _roster.has(slot):
+		return
+	_roster.erase(slot)
+	_air_starts.erase(slot.index)
+	_routes.erase(slot.index)
+	if slot.controller != null and is_instance_valid(slot.controller):
+		slot.controller.queue_free()
+	var plane: PlaneActor = slot.plane
+	if plane != null and is_instance_valid(plane):
+		_planes.erase(plane)
+		if bullet_system != null and bullet_system.has_method(&"unregister_plane"):
+			bullet_system.call(&"unregister_plane", plane)
+		if midair_collisions != null and midair_collisions.has_method(&"unregister_plane"):
+			midair_collisions.call(&"unregister_plane", plane)
+		plane.queue_free()
+	if slot.team == Teams.Id.TEAM_BLUE:
+		_wingmen = maxi(_wingmen - 1, 0)
+
+
+func _new_seat(data: PlaneData, team: Teams.Id, pilot: String) -> PilotSlot:
+	var slot: PilotSlot = PilotSlot.new()
+	_next_index += 1
+	slot.index = _next_index
+	slot.team = team
+	slot.seat = 0
+	slot.display_name = pilot
+	slot.plane_data = data
+	_roster.append(slot)
+	return slot
+
+
+## A bomber carries no forward guns, and nothing a fitter would call an option.
+func _build_bot_stats(data: PlaneData, grade: int) -> PlaneStats:
+	if data.base_mass < 8000.0:
+		return super._build_bot_stats(data, grade)
+	var fittings: Array[ComponentCard] = GameCatalog.stock_fittings()
+	for mount: int in range(PlaneMounts.MOUNT_COUNT):
+		if PlaneMounts.is_gun_station(mount):
+			fittings[mount] = null
+	return data.build_stats(fittings, GameCatalog.stock_marks())
+
+
+func _attach_controller(slot: PilotSlot) -> void:
+	if not _routes.has(slot.index):
+		super._attach_controller(slot)
+		return
+	var pilot: BomberController = BomberController.new()
+	pilot.name = "Bomber_%d" % slot.index
+	pilot.plane = slot.plane
+	var route: Array[Vector3] = []
+	route.assign(_routes[slot.index])
+	pilot.route = route
+	controllers_root.add_child(pilot)
+	slot.controller = pilot
 
 
 ## Banks the bounty. In the world that ends nothing: the pilot is simply

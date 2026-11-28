@@ -225,7 +225,75 @@ SPECS = {
         FAIRINGS=[("Fuselage", [(0.72, 0.0, -0.62, 0.20, 0.06), (0.95, 0.0, -0.82, 0.28, 0.22),
                                 (2.20, 0.0, -0.76, 0.27, 0.20), (3.00, 0.0, -0.50, 0.16, 0.06)])],
     ),
+    # Messerschmitt Bf 109 E. Span 9.87 m, length 8.64 m, wing area 16.2
+    # sq m, track 1.97 m (narrower even than the Spitfire's, and splayed),
+    # propeller 3.0 m. The tailplane sits part-way up the fin.
+    "bf109": dict(
+        FUSELAGE_STATIONS=[(-1.95, 0.30, 0.30, 0.08), (-1.65, 0.38, 0.42, 0.06), (-0.90, 0.42, 0.50, 0.02),
+                           (-0.20, 0.42, 0.56, 0.02), (0.90, 0.40, 0.58, 0.04), (2.00, 0.32, 0.46, 0.10),
+                           (3.40, 0.20, 0.32, 0.18), (4.80, 0.10, 0.20, 0.26), (5.62, 0.04, 0.10, 0.32)],
+        TEAM_BAND_Y=(3.10, 3.60),
+        WING_SPAN=9.87, WING_ROOT_CHORD=2.10, WING_THICKNESS=0.30, WING_DIHEDRAL_DEG=6.5,
+        WING_CENTRE=Vector((0.0, 0.45, -0.40)), WING_PLANFORM=("taper", 0.18, 0.0, 0.52, 0.86), WING_TIP_ACCENT=0.80,
+        TAILPLANE_SPAN=3.00, TAILPLANE_ROOT_CHORD=1.10, TAILPLANE_THICKNESS=0.12,
+        TAILPLANE_CENTRE=Vector((0.0, 4.95, 0.62)), TAILPLANE_PLANFORM=("taper", 0.10, 0.0, 0.60, 0.80),
+        FIN_HEIGHT=1.15, FIN_ROOT_CHORD=1.40, FIN_THICKNESS=0.12, FIN_BASE=Vector((0.0, 5.37, 0.36)),
+        FIN_PLANFORM=("taper", 0.0, 0.0, 0.50, 0.60),
+        SPINNER_RADIUS=0.32, SPINNER_LENGTH=0.70, PROP_RADIUS=1.50, PROP_BLADES=3, PROP_HUB=Vector((0.0, -2.15, 0.08)),
+        CANOPY_CENTRE=Vector((0.0, 0.95, 0.58)), CANOPY_RADII=Vector((0.30, 0.75, 0.38)),
+        GUN_STATIONS=(("1", 0.36), ("2", 0.44)),
+        GEAR_TRACK_X=0.45, GEAR_PIVOT_Y=-0.45, GEAR_AXLE=Vector((0.0, -0.70, -1.45)), GEAR_WHEEL_X=0.985,
+        GEAR_WHEEL_RADIUS=0.30, GEAR_WHEEL_WIDTH=0.15, GEAR_FOLDS="out",
+        TAIL_WHEEL_CENTRE=Vector((0.0, 4.95, -0.33)), TAIL_WHEEL_RADIUS=0.13, TAIL_WHEEL_WIDTH=0.09,
+        TAIL_STRUT_TOP=Vector((0.0, 4.85, 0.05)),
+        WING_ROOT_X=0.42, WING_BREAK_FRACTION=0.58, FIREWALL_Y=-0.45, TAIL_JOINT_Y=2.90, STABILISER_ROOT_X=0.08,
+        FLAP_SPAN=(0.14, 0.55), FLAP_CHORD=0.22, AILERON_SPAN=(0.62, 0.92), AILERON_CHORD=0.24,
+        ELEVATOR_SPAN=(0.12, 0.95), ELEVATOR_CHORD=0.42, RUDDER_SPAN=(0.04, 0.94), RUDDER_CHORD=0.45,
+        EXHAUST=(0.40, -1.60, 0.26, 0.12),
+        # A radiator under each wing and the oil cooler under the nose.
+        FAIRINGS=[("WingR", [(0.55, -1.25, -0.46, 0.12, 0.03), (0.70, -1.25, -0.55, 0.26, 0.11),
+                             (1.25, -1.25, -0.54, 0.26, 0.10), (1.42, -1.25, -0.46, 0.14, 0.03)]),
+                  ("WingL", [(0.55, 1.25, -0.46, 0.12, 0.03), (0.70, 1.25, -0.55, 0.26, 0.11),
+                             (1.25, 1.25, -0.54, 0.26, 0.10), (1.42, 1.25, -0.46, 0.14, 0.03)]),
+                  ("Engine", [(-1.50, 0.0, -0.42, 0.08, 0.04), (-1.30, 0.0, -0.50, 0.16, 0.10),
+                              (-0.80, 0.0, -0.50, 0.16, 0.10), (-0.58, 0.0, -0.44, 0.08, 0.04)])],
+    ),
+    # Heinkel He 111 H. Span 22.6 m, length 16.4 m, wing area 86.5 sq m, two
+    # engines in nacelles that also hold the main wheels (5.4 m apart),
+    # propellers 3.4 m. No step for a cockpit: the whole nose is glazed, and
+    # the gunner's blister is on the back.
+    "he111": dict(
+        FUSELAGE_STATIONS=[(-5.60, 0.45, 0.50, -0.10), (-5.00, 0.78, 0.85, -0.05), (-3.80, 0.86, 0.98, 0.00),
+                           (-1.50, 0.88, 1.00, 0.00), (1.50, 0.88, 1.00, 0.00), (4.00, 0.72, 0.86, 0.08),
+                           (7.00, 0.42, 0.56, 0.22), (9.40, 0.18, 0.30, 0.36), (10.35, 0.06, 0.14, 0.44)],
+        TEAM_BAND_Y=(5.60, 6.40), GLAZED_NOSE_Y=-3.90,
+        WING_SPAN=22.60, WING_ROOT_CHORD=4.70, WING_THICKNESS=0.75, WING_DIHEDRAL_DEG=5.0,
+        WING_CENTRE=Vector((0.0, 0.95, -0.55)), WING_PLANFORM=("ellipse", 0.30), WING_TIP_ACCENT=0.86,
+        TAILPLANE_SPAN=7.40, TAILPLANE_ROOT_CHORD=2.30, TAILPLANE_THICKNESS=0.22,
+        TAILPLANE_CENTRE=Vector((0.0, 9.30, 0.55)), TAILPLANE_PLANFORM=("ellipse", 0.10),
+        FIN_HEIGHT=2.60, FIN_ROOT_CHORD=2.70, FIN_THICKNESS=0.20, FIN_BASE=Vector((0.0, 9.52, 0.50)),
+        FIN_PLANFORM=("ellipse", 0.0),
+        SPINNER_RADIUS=0.42, SPINNER_LENGTH=0.85, PROP_RADIUS=1.70, PROP_BLADES=3, PROP_HUB=Vector((0.0, -2.90, -0.35)),
+        NACELLES=dict(x=2.70, radius=0.62, length=5.20),
+        CANOPY_CENTRE=Vector((0.0, 2.60, 0.95)), CANOPY_RADII=Vector((0.42, 0.90, 0.40)),
+        GUN_STATIONS=(("1", 0.45), ("2", 0.52)),
+        GEAR_TRACK_X=2.70, GEAR_PIVOT_Y=-0.90, GEAR_AXLE=Vector((0.0, -1.00, -2.35)), GEAR_WHEEL_X=2.70,
+        GEAR_WHEEL_RADIUS=0.55, GEAR_WHEEL_WIDTH=0.30, GEAR_FOLDS="in",
+        TAIL_WHEEL_CENTRE=Vector((0.0, 9.20, -0.55)), TAIL_WHEEL_RADIUS=0.22, TAIL_WHEEL_WIDTH=0.14,
+        TAIL_STRUT_TOP=Vector((0.0, 9.00, 0.10)),
+        WING_ROOT_X=0.86, WING_BREAK_FRACTION=0.50, FIREWALL_Y=-3.90, TAIL_JOINT_Y=5.40, STABILISER_ROOT_X=0.16,
+        FLAP_SPAN=(0.10, 0.48), FLAP_CHORD=0.20, AILERON_SPAN=(0.56, 0.93), AILERON_CHORD=0.22,
+        ELEVATOR_SPAN=(0.12, 0.95), ELEVATOR_CHORD=0.40, RUDDER_SPAN=(0.04, 0.94), RUDDER_CHORD=0.42,
+        EXHAUST=None,
+        # The gunner's gondola under the belly.
+        FAIRINGS=[("Fuselage", [(0.20, 0.0, -1.00, 0.30, 0.10), (0.80, 0.0, -1.25, 0.40, 0.30),
+                                (2.40, 0.0, -1.20, 0.38, 0.28), (3.20, 0.0, -0.95, 0.25, 0.10)])],
+    ),
 }
+
+# What a spec need not say: no engine nacelles on the wings (the propeller is
+# on the nose), and nothing glazed but the canopy.
+SPEC_DEFAULTS = dict(NACELLES=None, GLAZED_NOSE_Y=None)
 
 # The planform in use: set by use_planform() before a surface is shaped or cut.
 PLANFORM = ("ellipse", 0.25)
@@ -233,6 +301,7 @@ PLANFORM = ("ellipse", 0.25)
 
 def apply_spec(name: str) -> None:
     """Makes one aeroplane's numbers the ones every function below reads."""
+    globals().update(SPEC_DEFAULTS)
     globals().update(SPECS[name])
 
 
@@ -605,7 +674,8 @@ def make_fuselage(materials) -> bpy.types.Mesh:
     ]
     loft_rings(bm, rings)
     band_start, band_end = TEAM_BAND_Y
-    paint(bm, lambda centre: ACCENT if band_start < centre.y < band_end else BODY)
+    glazed_to = GLAZED_NOSE_Y if GLAZED_NOSE_Y is not None else -1.0e9
+    paint(bm, lambda centre: GLASS if centre.y < glazed_to else (ACCENT if band_start < centre.y < band_end else BODY))
     return finish_part("Fuselage", bm, materials, bevel_width=0.04, subdiv_levels=HERO_SUBDIV)
 
 
@@ -901,6 +971,32 @@ def make_canopy(materials) -> bpy.types.Mesh:
     return finish_part("Canopy", bm, materials)
 
 
+def make_nacelle(materials, side: float) -> bpy.types.Mesh:
+    """An engine on the wing: a cowling from just behind its propeller back
+    over the wing, where the main wheel also lives. side: +1 or -1 in build
+    space."""
+    radius, length = NACELLES["radius"], NACELLES["length"]
+    hub = Vector((side * NACELLES["x"], PROP_HUB.y, PROP_HUB.z))
+    profile = [(0.28, radius * 0.70), (0.55, radius * 0.92), (length * 0.30, radius), (length * 0.60, radius * 0.86),
+               (length * 0.85, radius * 0.50), (length, radius * 0.12)]
+    bm = bmesh.new()
+    lathe_y(bm, profile, 10)
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=hub)
+    paint(bm, lambda centre: METAL if centre.y < hub.y + 0.5 else BODY)
+    return finish_part("Nacelle", bm, materials, bevel_width=0.03)
+
+
+def propeller_at(materials, hub: Vector, name: str, blades: int) -> bpy.types.Mesh:
+    """A spinner and its blades round [hub] (build space)."""
+    global PROP_HUB
+    nose_hub = PROP_HUB
+    PROP_HUB = hub
+    mesh = merge_meshes(name, [make_spinner(materials)] + [
+        make_blade(materials, math.tau * blade / blades, 1.15 if blades > 3 else 1.0) for blade in range(blades)], materials)
+    PROP_HUB = nose_hub
+    return mesh
+
+
 def make_spinner(materials) -> bpy.types.Mesh:
     """The nose cone on the propeller hub: from 0.30 m behind the hub to
     SPINNER_LENGTH ahead of that."""
@@ -1116,8 +1212,9 @@ def build_plane() -> list[bpy.types.Object]:
     rudder_frame = hinge_frame(hinge_bottom, hinge_top, 'Z')
 
     # --- Small parts join the piece they are bolted to -----------------------
-    engine_mesh = merge_meshes("Engine", [engine_mesh] + [make_exhaust(materials, side, index)
-                                                           for side in (-1.0, 1.0) for index in range(3)], materials)
+    if EXHAUST is not None:
+        engine_mesh = merge_meshes("Engine", [engine_mesh] + [make_exhaust(materials, side, index)
+                                                               for side in (-1.0, 1.0) for index in range(3)], materials)
     centre_mesh = merge_meshes("Fuselage", [centre_mesh, wing_root, make_headrest(materials)] + make_pilot(materials), materials)
     # Radiators and scoops join the piece they hang under.
     for target, stations in FAIRINGS:
@@ -1129,10 +1226,10 @@ def build_plane() -> list[bpy.types.Object]:
         else:
             wing_panels[target] = merge_meshes(target, [wing_panels[target], fairing], materials)
     tail_mesh = merge_meshes("Tail", [tail_mesh, tailplane_root], materials)
-    propeller_mesh = merge_meshes("PropellerMesh", [make_spinner(materials)] + [
-        make_blade(materials, math.tau * blade / PROP_BLADES) for blade in range(PROP_BLADES)], materials)
-    propeller4_mesh = merge_meshes("PropellerMesh4", [make_spinner(materials)] + [
-        make_blade(materials, math.tau * blade / 4.0, 1.15) for blade in range(4)], materials)
+    twin = NACELLES is not None
+    if not twin:
+        propeller_mesh = propeller_at(materials, PROP_HUB, "PropellerMesh", PROP_BLADES)
+        propeller4_mesh = propeller_at(materials, PROP_HUB, "PropellerMesh4", 4)
     canopy_mesh = make_canopy(materials)
 
     # --- Objects: pivots and hierarchy ---------------------------------------
@@ -1146,10 +1243,11 @@ def build_plane() -> list[bpy.types.Object]:
 
     body = piece("Fuselage", centre_mesh, Matrix.Identity(4), None)
     engine = piece("Engine", engine_mesh, at(Vector((0.0, firewall, 0.0))), body)
-    piece("PropellerMesh", propeller_mesh, at(final_point(PROP_HUB)), engine)
-    piece("PropellerMesh4", propeller4_mesh, at(final_point(PROP_HUB)), engine)
-    piece("EngineIntake", make_intake(materials), at(Vector((0.0, firewall, 0.0))), engine)
-    piece("EngineBulges", make_cowl_bulges(materials), at(Vector((0.0, firewall, 0.0))), engine)
+    if not twin:
+        piece("PropellerMesh", propeller_mesh, at(final_point(PROP_HUB)), engine)
+        piece("PropellerMesh4", propeller4_mesh, at(final_point(PROP_HUB)), engine)
+        piece("EngineIntake", make_intake(materials), at(Vector((0.0, firewall, 0.0))), engine)
+        piece("EngineBulges", make_cowl_bulges(materials), at(Vector((0.0, firewall, 0.0))), engine)
     seat_plate = CANOPY_CENTRE + Vector((0.0, 0.32, -0.04))
     piece("ArmourSeat", make_slab("ArmourSeat", materials, seat_plate, Vector((0.46, 0.035, 0.44)), -8.0),
           at(final_point(seat_plate)), body)
@@ -1174,6 +1272,14 @@ def build_plane() -> list[bpy.types.Object]:
         panel = piece("Wing" + tag, wing_panels["Wing" + tag], at(root_pivot), body)
         surface, frame = wing_surfaces["Flap" + tag]
         piece("Flap" + tag, surface, frame, panel)
+        if twin:
+            # An engine on each wing, each with its own propeller: the left
+            # one's is PropellerMesh and the right one's PropellerMeshB. They
+            # go with the wing. (Build -X is the right wing.)
+            hub = Vector((-side * NACELLES["x"], PROP_HUB.y, PROP_HUB.z))
+            nacelle = piece("Nacelle" + tag, make_nacelle(materials, -side), at(final_point(hub)), panel)
+            piece("PropellerMesh" if tag == "L" else "PropellerMeshB",
+                  propeller_at(materials, hub, "Propeller" + tag, PROP_BLADES), at(final_point(hub)), nacelle)
         # Guns: every type at every station, each its own piece with its
         # origin where it meets the leading edge. They belong to the wing
         # panel, so a lost wing takes its guns with it. Build -X is the right wing.
@@ -1287,7 +1393,8 @@ if __name__ == "__main__":
         if option.startswith("hero="):
             HERO_SUBDIV = int(option.split("=", 1)[1])
     folder = resolve_export_folder()
-    for plane_name in SPECS:
+    wanted = [option.split("=", 1)[1].split(",") for option in command_line_arguments() if option.startswith("only=")]
+    for plane_name in (wanted[0] if wanted else SPECS):
         apply_spec(plane_name)
         plane_objects = build_plane()
         describe(plane_name, plane_objects)
