@@ -14,6 +14,15 @@ var waypoint: WaypointMarker
 ## The map, and the button that opens it.
 var map: WorldMap
 var map_button: Button
+## Where an answered radio call wants the pilot.
+var event_marker: WaypointMarker
+
+## A radio call: who is calling, what they say, and answer / ignore.
+var _radio: PanelContainer
+var _radio_title: Label
+var _radio_text: Label
+var _radio_answer: Callable
+var _radio_buttons: HBoxContainer
 
 var _action_button: Button
 var _action: Callable
@@ -40,6 +49,10 @@ func _ready() -> void:
 	waypoint = WaypointMarker.new()
 	waypoint.name = "Waypoint"
 	root.add_child(waypoint)
+	event_marker = WaypointMarker.new()
+	event_marker.name = "EventMarker"
+	event_marker.colour = Color("ff8a3c")
+	root.add_child(event_marker)
 	_place_label = _label(root, 30, UiStyle.WHITE)
 	_across_the_top(_place_label, 22.0)
 
@@ -108,6 +121,7 @@ func _ready() -> void:
 	_dialog_options.add_theme_constant_override(&"separation", 10)
 	column.add_child(_dialog_options)
 
+	_build_radio(root)
 	map_button = Button.new()
 	map_button.name = "MapButton"
 	map_button.text = "MAP"
@@ -172,7 +186,71 @@ func toast(news: String) -> void:
 	_toast_time = TOAST_TIME
 
 
-## Blacks the screen out for a moment (being fetched, being fished out).
+## A call on the radio: [param caller] and what they say, with ANSWER and
+## IGNORE (or, with no [param on_answer], just the message for a while).
+func radio(caller: String, text: String, on_answer: Callable = Callable()) -> void:
+	_radio_title.text = "RADIO  -  %s" % caller
+	_radio_text.text = text
+	_radio_answer = on_answer
+	_radio_buttons.visible = on_answer.is_valid()
+	_radio.visible = true
+	if not on_answer.is_valid():
+		get_tree().create_timer(9.0).timeout.connect(func() -> void:
+			if _radio_title.text == "RADIO  -  %s" % caller and not _radio_buttons.visible:
+				_radio.visible = false)
+
+
+func close_radio() -> void:
+	_radio.visible = false
+
+
+func is_radio_open() -> bool:
+	return _radio.visible
+
+
+func is_radio_asking() -> bool:
+	return _radio.visible and _radio_buttons.visible
+
+
+func answer_radio() -> void:
+	_radio.visible = false
+	if _radio_answer.is_valid():
+		_radio_answer.call()
+
+
+func _build_radio(root: Control) -> void:
+	_radio = PanelContainer.new()
+	_radio.name = "Radio"
+	_radio.add_theme_stylebox_override(&"panel", UiStyle.panel(Color(0.12, 0.1, 0.06, 0.9), 18, Color("c98a2a"), 4, 16))
+	_radio.position = Vector2(30.0, 520.0)
+	_radio.custom_minimum_size = Vector2(620.0, 0.0)
+	_radio.visible = false
+	root.add_child(_radio)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 8)
+	_radio.add_child(column)
+	_radio_title = Label.new()
+	UiStyle.style_label(_radio_title, 22, Color("ffb35c"), 5)
+	column.add_child(_radio_title)
+	_radio_text = Label.new()
+	UiStyle.style_label(_radio_text, 21, Color(0.95, 0.92, 0.85), 4)
+	_radio_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_radio_text.custom_minimum_size = Vector2(590.0, 0.0)
+	column.add_child(_radio_text)
+	_radio_buttons = HBoxContainer.new()
+	_radio_buttons.add_theme_constant_override(&"separation", 12)
+	column.add_child(_radio_buttons)
+	for caption: String in ["ANSWER", "IGNORE"]:
+		var button: Button = Button.new()
+		button.name = caption.capitalize() + "Button"
+		button.text = caption
+		button.custom_minimum_size = Vector2(200.0, 70.0)
+		UiStyle.style_button(button, UiStyle.GOLD if caption == "ANSWER" else Teams.COLOR_BLUE, 24)
+		button.pressed.connect(answer_radio if caption == "ANSWER" else close_radio)
+		_radio_buttons.add_child(button)
+
+
+## Blacks the screen out for a moment (being fished out, being fetched).
 func blink() -> void:
 	_fade.color.a = 1.0
 

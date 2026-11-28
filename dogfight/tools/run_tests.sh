@@ -76,6 +76,7 @@ run audio              AUDIO_OK        60 res://tests/TestAudio.tscn
 run ground_ops         GROUND_OPS_OK   240 res://tests/TestGroundOps.tscn
 run field_landing      FIELD_LANDING_OK 200 res://tests/TestFieldLanding.tscn
 run open_world         OPEN_WORLD_OK  420 res://tests/TestOpenWorld.tscn
+run world_life         WORLD_LIFE_OK  420 res://tests/TestWorldLife.tscn
 for seed in 1 7 42; do
   run "match_sim_seed_$seed" MATCH_SIM_OK 180 res://tests/TestMatchSim.tscn "seed=$seed"
 done

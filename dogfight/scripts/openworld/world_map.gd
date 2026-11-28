@@ -260,6 +260,13 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, UiStyle.GOLD)
 		draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), UiStyle.OUTLINE, 3.0)
 		UiStyle.draw_outlined_text(self, str(goal["label"]), at + Vector2(-120.0, -20.0), 19, UiStyle.GOLD, 240.0, 5)
+	var heard: Dictionary = open_world.events.waypoint() if open_world.events != null else {}
+	if not heard.is_empty():
+		var heard_place: Vector3 = heard["position"]
+		var spot: Vector2 = to_screen(Vector2(heard_place.x, heard_place.z))
+		draw_circle(spot, 11.0, Color("ff8a3c"))
+		draw_arc(spot, 11.0, 0.0, TAU, 16, UiStyle.OUTLINE, 3.0)
+		UiStyle.draw_outlined_text(self, str(heard["label"]), spot + Vector2(-120.0, -18.0), 19, Color("ffb35c"), 240.0, 5)
 	var here: Vector3 = _pilot_position()
 	var at_pilot: Vector2 = to_screen(Vector2(here.x, here.z))
 	var facing: Vector3 = _pilot_facing()

@@ -42,6 +42,9 @@ var bot_skill: float = 0.55
 var ground_start: bool = true
 ## Seed for bot names/skills. 0 picks a random one per match.
 var match_seed: int = 0
+## The open world's background life: the squadron's flights and the random
+## events. (Tests that count the aeroplanes in the world turn it off.)
+var world_traffic: bool = true
 
 
 func _ready() -> void:

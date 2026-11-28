@@ -70,6 +70,8 @@ var building_count: int = 0
 
 ## Windmill sails, which turn.
 var _sails: Array[Node3D] = []
+## Every settlement's streets, by its name: each a pair of world points.
+var _streets: Dictionary[String, Array] = {}
 ## Places where trees and boulders do not grow: (x, z, radius).
 var _built_up: Array[Vector3] = []
 
@@ -96,6 +98,14 @@ func _process(delta: float) -> void:
 	if camera == null or ground_map == null or _scatter_root == null:
 		return
 	_grow_round(camera.global_position, SQUARES_PER_FRAME)
+
+
+## The streets of the town or village called [param site_name].
+func streets_of(site_name: String) -> Array[PackedVector3Array]:
+	var found: Array[PackedVector3Array] = []
+	var stored: Array = _streets.get(site_name, [])
+	found.assign(stored)
+	return found
 
 
 ## Where the village called [param village_name] is (its green, on the
@@ -245,6 +255,9 @@ func _settle(site_name: String, kind: String, centre: Vector3, radius: float) ->
 		var from: Vector3 = middle - direction * length * 0.5
 		var to: Vector3 = middle + direction * length * 0.5
 		kit.strip(Vector3(from.x, road_y, from.z), Vector3(to.x, road_y, to.z), ROAD_WIDTH, ROAD_COLOR)
+		if not _streets.has(site_name):
+			_streets[site_name] = []
+		_streets[site_name].append(PackedVector3Array([Vector3(from.x, road_y, from.z), Vector3(to.x, road_y, to.z)]))
 	# The buildings in the middle first, so the houses fit round them.
 	var big: Array[Array] = []
 	match kind:

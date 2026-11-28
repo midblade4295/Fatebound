@@ -44,6 +44,11 @@ class Person:
 var people: Array[Person] = []
 
 var missions: MissionRunner
+## The rest of the squadron flying about, the people about the place, and
+## the things that happen.
+var traffic: TrafficDirector
+var crowd: Crowd
+var events: EventDirector
 
 var _workshop: Node
 var _return_time: float = -1.0
@@ -90,6 +95,29 @@ func _ready() -> void:
 	missions.weather = world_manager.weather
 	add_child(missions)
 	missions.failed.connect(func(reason: String) -> void: world_hud.toast("Mission failed. %s" % reason))
+	var where: Callable = func() -> Vector3: return pilot.global_position if mode == Mode.ON_FOOT else plane.global_position
+	traffic = TrafficDirector.new()
+	traffic.name = "Traffic"
+	traffic.manager = world_manager
+	traffic.world = world
+	traffic.pilot_position = where
+	traffic.flying = GameSession.world_traffic
+	add_child(traffic)
+	crowd = Crowd.new()
+	crowd.name = "Crowd"
+	crowd.world = world
+	crowd.traffic = traffic
+	crowd.pilot_position = where
+	add_child(crowd)
+	events = EventDirector.new()
+	events.name = "Events"
+	events.manager = world_manager
+	events.world = world
+	events.pilot_position = where
+	events.set_physics_process(GameSession.world_traffic)
+	add_child(events)
+	events.called.connect(func(happening: EventDirector.Happening) -> void: world_hud.radio(happening.title, happening.text, events.answer))
+	events.resolved.connect(_on_event_resolved)
 	world_manager.player_down.connect(_on_player_down)
 	world_manager.banked.connect(func(gold: int) -> void: world_hud.toast("Bounty banked: +%d gold" % gold))
 	world_manager.recovered.connect(func(_cost: int) -> void: world_hud.blink())
@@ -113,6 +141,12 @@ func _process(delta: float) -> void:
 	_offer_what_can_be_done()
 	world_hud.show_place(_place_name())
 	world_hud.show_task(missions.task())
+	var heard: Dictionary = events.waypoint()
+	world_hud.event_marker.shown = not heard.is_empty() and _workshop == null
+	if not heard.is_empty():
+		var heard_place: Vector3 = heard["position"]
+		world_hud.event_marker.place = heard_place
+		world_hud.event_marker.caption = str(heard["label"])
 	var goal: Dictionary = missions.waypoint()
 	world_hud.waypoint.shown = not goal.is_empty() and _workshop == null
 	if not goal.is_empty():
@@ -368,6 +402,31 @@ func _return_to_base() -> void:
 
 func _on_dialog_closed() -> void:
 	pass
+
+
+## How a radio call came out: thanks and gold if the pilot answered it.
+func _on_event_resolved(happening: EventDirector.Happening, success: bool, reward: int) -> void:
+	if not happening.answered:
+		return
+	var kind: String = happening.kind
+	var text: String
+	if success:
+		match kind:
+			"raider":
+				text = "Observer Corps: the Heinkel is down. Well done. +%d gold" % reward
+			"mayday":
+				text = "Red Three: they've gone! Thanks, old boy. I owe you a pint. +%d gold" % reward
+			_:
+				text = "Blue Leader: that's the lot of them. Much obliged! +%d gold" % reward
+	else:
+		match kind:
+			"raider":
+				text = happening.text
+			"mayday":
+				text = "Ops: we've lost contact with Red Three."
+			_:
+				text = "Ops: Blue Section did not come back."
+	world_hud.radio(happening.title if success else "Operations", text)
 
 
 # ---------------------------------------------------------------------------

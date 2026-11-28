@@ -153,6 +153,18 @@ func add_traffic(data: PlaneData, pilot_name: String, field: Airfield, pan: int,
 	return slot
 
 
+## One of the squadron already in the air at [param place], on his way to
+## land at [param destination] on pan [param destination_pan].
+func add_traffic_in_air(data: PlaneData, pilot_name: String, place: Transform3D, destination: Airfield, destination_pan: int) -> PilotSlot:
+	var slot: PilotSlot = _new_seat(data, Teams.Id.TEAM_BLUE, pilot_name)
+	slot.grade = 3
+	_air_starts[slot.index] = place
+	var route: Array[Vector3] = []
+	_traffic[slot.index] = [destination, -1, destination, destination_pan, route]
+	_spawn_plane(slot)
+	return slot
+
+
 ## The same, standing on the runway of the player's airfield, to take off
 ## with them: the rest of the squadron.
 func add_wingman(data: PlaneData, pilot: String, skill: float) -> PilotSlot:
@@ -232,7 +244,8 @@ func _attach_controller(slot: PilotSlot) -> void:
 		traffic.destination = job[2]
 		traffic.destination_pan = job[3]
 		var route: Array[Vector3] = []
-		route.assign(job[4])
+		var stored: Array = job[4]
+		route.assign(stored)
 		traffic.route = route
 		controllers_root.add_child(traffic)
 		slot.controller = traffic

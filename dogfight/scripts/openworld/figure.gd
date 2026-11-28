@@ -59,6 +59,26 @@ func walk(distance: float, delta: float) -> void:
 		_limbs[index].rotation.x = angle * side * (1.0 if index < 2 else 0.8)
 
 
+## Working on something in front of them at chest height: arms up and busy,
+## now one, now the other.
+func work(delta: float) -> void:
+	_phase += delta * 5.0
+	_swing = 0.0
+	for index: int in range(_limbs.size()):
+		if index < 2:
+			_limbs[index].rotation.x = 0.0
+		else:
+			var side: float = 1.0 if index == 2 else -1.0
+			_limbs[index].rotation.x = -1.25 + sin(_phase + side * 1.7) * 0.35
+
+
+## Standing about, shifting a little.
+func idle(delta: float) -> void:
+	_phase += delta
+	for index: int in range(_limbs.size()):
+		_limbs[index].rotation.x = move_toward(_limbs[index].rotation.x, sin(_phase * 0.7 + float(index)) * 0.05, delta)
+
+
 func _build(coat: Color, trousers: Color, hat: Hat, hat_color: Color) -> void:
 	var cloth: Material = ToonMaterials.toon(coat, 0.0, 0.15)
 	var legs: Material = ToonMaterials.toon(trousers, 0.0, 0.15)

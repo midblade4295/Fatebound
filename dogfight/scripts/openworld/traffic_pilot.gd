@@ -71,6 +71,12 @@ var _stand: Vector2 = Vector2.ZERO
 func begin() -> void:
 	_stand = plane.flight.standing_attitude()
 	plane.set_engine_running(true)
+	if not plane.is_on_ground():
+		# Already on his way.
+		plane.set_gear_down(false)
+		plane.input.throttle = CRUISE_THROTTLE
+		phase = Phase.ENROUTE
+		return
 	plane.input.throttle = 0.0
 	_start_taxi(home.taxi_route_to_runway(plane.global_position), Phase.TAXI_OUT)
 
@@ -95,6 +101,21 @@ func _physics_process(delta: float) -> void:
 			_roll_out()
 		Phase.PARKED:
 			pass
+
+
+## Puts him on final [param out] metres from touchdown, at the glide path's
+## height and the approach speed, wheels down (tests and pictures).
+func put_on_final(out: float) -> void:
+	var direction: Vector3 = destination.takeoff_direction()
+	var spot: Vector3 = _final_point(out)
+	plane.set_physics_process(true)
+	plane.set_engine_running(true)
+	plane.set_gear_down(true)
+	plane.speed = plane.stats.landing_stall_speed * APPROACH_SPEED
+	plane.teleport(Transform3D(Basis.looking_at(direction, Vector3.UP), spot))
+	plane.throw(direction * plane.speed + Vector3.DOWN * plane.speed * tan(GLIDE_ANGLE))
+	plane.flight.settle_trim()
+	phase = Phase.FINAL
 
 
 # ---------------------------------------------------------------------------

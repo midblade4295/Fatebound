@@ -31,6 +31,8 @@ func _ready() -> void:
 	Profile.persistence_enabled = false
 	Profile.reset_to_new_profile(false)
 	GameSession.match_seed = 7
+	# This test counts the aeroplanes in the world: no background traffic.
+	GameSession.world_traffic = false
 	_world = (load(GameSession.SCENE_WORLD) as PackedScene).instantiate() as OpenWorld
 	add_child(_world)
 	_run.call_deferred()
