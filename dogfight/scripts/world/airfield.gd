@@ -57,10 +57,39 @@ const APRON_STAND: Vector2 = Vector2(76.0, 96.0)
 const OPS_HUT: Vector2 = Vector2(62.0, 34.0)
 const OPS_HUT_SIZE: Vector3 = Vector3(9.0, 3.2, 7.0)
 const MECHANIC_SPOT: Vector2 = Vector2(96.0, 118.0)
+## The perimeter track round the runways (open world): its corners as
+## (x right of the main runway's centre line, z along it toward its start
+## end, as this node's local axes), how wide it is, and how far from it
+## still counts as the airfield. Dispersal pans hang off it.
+const TRACK_CORNERS: Array[Vector2] = [Vector2(0.0, 800.0), Vector2(240.0, 560.0), Vector2(240.0, -560.0),
+		Vector2(0.0, -800.0), Vector2(-780.0, 0.0)]
+const TRACK_WIDTH: float = 15.0
+const TRACK_REACH: float = 40.0
+const PAN_RADIUS: float = 14.0
+## Pans off the track: where each is (local x, z) and whether it has a blast
+## pen round it.
+const PANS: Array[Vector3] = [Vector3(268.0, 400.0, 1.0), Vector3(268.0, 240.0, 0.0), Vector3(268.0, 80.0, 1.0),
+		Vector3(268.0, -80.0, 0.0), Vector3(268.0, -240.0, 1.0), Vector3(268.0, -400.0, 0.0),
+		Vector3(-240.0, -585.0, 1.0), Vector3(-500.0, -320.0, 0.0), Vector3(-500.0, 320.0, 1.0), Vector3(-240.0, 585.0, 0.0)]
+## Where the station's buildings stand, as station places (metres right of
+## the centre line, metres along from the start end).
+const HANGAR_SPOTS: Array[Vector2] = [Vector2(125.0, 110.0), Vector2(125.0, 188.0)]
+const TOWER_SPOT: Vector2 = Vector2(-104.0, 190.0)
+const SIGNALS_SPOT: Vector2 = Vector2(-82.0, 230.0)
+const WINDSOCK_SPOT: Vector2 = Vector2(-60.0, 320.0)
+const HUT_SPOTS: Array[Vector2] = [Vector2(-160.0, 140.0), Vector2(-160.0, 158.0), Vector2(-160.0, 176.0), Vector2(-160.0, 194.0)]
+const FUEL_SPOT: Vector2 = Vector2(-170.0, 300.0)
+const WATER_TOWER_SPOT: Vector2 = Vector2(-130.0, 262.0)
+const BLISTER_SPOTS: Array[Vector2] = [Vector2(-205.0, 255.0), Vector2(-238.0, 305.0)]
+const BOFORS_SPOTS: Array[Vector2] = [Vector2(300.0, 120.0), Vector2(-120.0, 1300.0), Vector2(-300.0, 730.0)]
+const TRACK_COLOR: Color = Color("6e737b")
+
 const HUT_COLOR: Color = Color("8d7a5b")
 const HUT_ROOF_COLOR: Color = Color("4f5d4a")
 
 const APRON_COLOR: Color = Color("6c7480")
+## The station's buildings are drawn out to this far (m).
+const STATION_SIGHT: float = 7000.0
 const STEEL_COLOR: Color = Color("8e9aa8")
 
 var team: Teams.Id = Teams.Id.TEAM_BLUE
@@ -74,6 +103,10 @@ var _runways: Array[PackedVector2Array] = []
 ## The same, with the main runway's overruns: the lines the level ground is
 ## measured from.
 var _ground_lines: Array[PackedVector2Array] = []
+## The perimeter track, its links and the dispersal pans (open world only),
+## in this node's own x and z.
+var _track_lines: Array[PackedVector2Array] = []
+var _pans: Array[Vector2] = []
 var _box: BoxMesh = BoxMesh.new()
 
 
@@ -106,6 +139,14 @@ func ground_y(world_position: Vector3) -> float:
 	return surface_y() - RUNWAY_LIFT * smoothstep(-RUNWAY_SHOULDER * 0.5, RUNWAY_SHOULDER * 0.5, past_the_edge)
 
 
+## Each runway's centre line from end to end, in the world.
+func runways_in_world() -> Array[PackedVector3Array]:
+	var lines: Array[PackedVector3Array] = []
+	for runway: PackedVector2Array in _runways:
+		lines.append(PackedVector3Array([to_global(Vector3(runway[0].x, 0.0, runway[0].y)), to_global(Vector3(runway[1].x, 0.0, runway[1].y))]))
+	return lines
+
+
 ## How far [param world_position] is, over the ground, from the nearest
 ## runway's centre line.
 func distance_to_runways(world_position: Vector3) -> float:
@@ -115,12 +156,24 @@ func distance_to_runways(world_position: Vector3) -> float:
 ## True when [param world_position] is above (or below) the level ground:
 ## round the runways, and off the ends of the main one.
 func contains(world_position: Vector3) -> bool:
-	return _distance_to(_ground_lines, world_position) <= LEVEL_REACH
+	return _distance_to(_ground_lines, world_position) <= LEVEL_REACH \
+			or (not _track_lines.is_empty() and _distance_to(_track_lines, world_position) <= TRACK_REACH)
 
 
 ## True on a hard runway; everywhere else on the airfield is rough grass.
 func is_on_runway(world_position: Vector3) -> bool:
-	return distance_to_runways(world_position) <= RUNWAY_WIDTH * 0.5
+	if distance_to_runways(world_position) <= RUNWAY_WIDTH * 0.5:
+		return true
+	# The perimeter track and the dispersal pans are hard standing too.
+	if _track_lines.is_empty():
+		return false
+	if _distance_to(_track_lines, world_position) <= TRACK_WIDTH * 0.5:
+		return true
+	var local: Vector3 = to_local(world_position)
+	for pan: Vector2 in _pans:
+		if Vector2(local.x, local.z).distance_to(pan) <= PAN_RADIUS:
+			return true
+	return false
 
 
 func _distance_to(lines: Array[PackedVector2Array], world_position: Vector3) -> float:
@@ -248,9 +301,224 @@ func build_station() -> void:
 	_add_sign(hut, "OPERATIONS", Vector3(0.0, size.y + 0.75, -size.z * 0.5 - 0.1), PI, 1.1)
 	if site_name != "":
 		_add_sign(hut, "RAF %s" % WorldBuilder.spoken(site_name).to_upper(), Vector3(0.0, size.y + 1.9, -size.z * 0.5 - 0.1), PI, 1.5)
-	var hangar: Node3D = get_node_or_null("Hangar0") as Node3D
-	if hangar != null:
-		_add_sign(hangar, "WORKSHOP", Vector3(-17.2, 9.0, 0.0), -PI * 0.5, 2.6)
+	_build_station_detail()
+
+
+## Everything else a fighter station had, in place of the arena's plain
+## boxes: Bellman hangars, the watch office and its signals square, Nissen
+## huts, blister hangars, fuel, water, Bofors pits, the windsock; the
+## perimeter track with its dispersal pans and blast pens; and the edge
+## lines and threshold markings on every runway.
+func _build_station_detail() -> void:
+	for plain: String in ["Hangar0", "Hangar1", "Tower"]:
+		var old: Node = get_node_or_null(plain)
+		if old != null:
+			remove_child(old)
+			old.free()
+	var kit: BuildingKit = BuildingKit.new()
+	var ground: float = -RUNWAY_LIFT
+	# Toward the runway: the hangars on the right face -X, the tower on the left +X.
+	for index: int in range(HANGAR_SPOTS.size()):
+		kit.at(_station_local(HANGAR_SPOTS[index], ground), PI * 0.5)
+		Structures.hangar(kit)
+	kit.at(_station_local(TOWER_SPOT, ground), -PI * 0.5)
+	Structures.watch_office(kit)
+	kit.at(_station_local(SIGNALS_SPOT, ground), -PI * 0.5)
+	Structures.signals_square(kit)
+	kit.at(_station_local(WINDSOCK_SPOT, ground), 0.0)
+	Structures.windsock(kit)
+	for spot: Vector2 in HUT_SPOTS:
+		kit.at(_station_local(spot, ground), -PI * 0.5)
+		Structures.nissen_hut(kit)
+	kit.at(_station_local(FUEL_SPOT, ground), 0.0)
+	Structures.fuel_dump(kit)
+	kit.at(_station_local(WATER_TOWER_SPOT, ground), 0.0)
+	Structures.water_tower(kit)
+	for spot: Vector2 in BLISTER_SPOTS:
+		kit.at(_station_local(spot, ground), -PI * 0.5)
+		Structures.blister_hangar(kit)
+	for spot: Vector2 in BOFORS_SPOTS:
+		kit.at(_station_local(spot, ground), 0.0)
+		Structures.bofors_pit(kit)
+	# The perimeter track: round the outside of the runways, with a link to
+	# the apron and to each end of the main runway.
+	kit.at(Vector3.ZERO, 0.0)
+	var track_y: float = ground + 0.05
+	var half: float = RUNWAY_LENGTH * 0.5
+	for index: int in range(TRACK_CORNERS.size()):
+		var a: Vector2 = TRACK_CORNERS[index]
+		var b: Vector2 = TRACK_CORNERS[(index + 1) % TRACK_CORNERS.size()]
+		_track_lines.append(PackedVector2Array([a, b]))
+		kit.strip(Vector3(a.x, track_y, a.y), Vector3(b.x, track_y, b.y), TRACK_WIDTH, TRACK_COLOR)
+	var apron_end: Vector2 = Vector2(131.0, half - 150.0)
+	var links: Array[PackedVector2Array] = [PackedVector2Array([apron_end, Vector2(240.0, apron_end.y)]),
+			PackedVector2Array([Vector2(0.0, half), TRACK_CORNERS[0]]), PackedVector2Array([Vector2(0.0, -half), TRACK_CORNERS[3]])]
+	for link: PackedVector2Array in links:
+		_track_lines.append(link)
+		kit.strip(Vector3(link[0].x, track_y, link[0].y), Vector3(link[1].x, track_y, link[1].y), TRACK_WIDTH, TRACK_COLOR)
+	for pan: Vector3 in PANS:
+		var centre: Vector2 = Vector2(pan.x, pan.y)
+		_pans.append(centre)
+		var nearest: Vector2 = _nearest_on_track(centre)
+		kit.at(Vector3.ZERO, 0.0)
+		kit.strip(Vector3(nearest.x, track_y, nearest.y), Vector3(centre.x, track_y, centre.y), 10.0, TRACK_COLOR)
+		kit.cylinder(PAN_RADIUS, PAN_RADIUS, 0.08, Vector3(centre.x, track_y - 0.03, centre.y), TRACK_COLOR, 20)
+		if pan.z > 0.5:
+			# Open toward the track.
+			var out: Vector2 = (centre - nearest).normalized()
+			kit.at(Vector3(centre.x, ground, centre.y) + Vector3(out.x, 0.0, out.y) * 4.0, atan2(out.x, out.y))
+			Structures.blast_pen(kit)
+	# Runway markings: an edge line down each side and the "piano keys" at
+	# each threshold.
+	kit.at(Vector3.ZERO, 0.0)
+	for runway: PackedVector2Array in _runways:
+		var start: Vector2 = runway[0]
+		var finish: Vector2 = runway[1]
+		var along: Vector2 = (finish - start).normalized()
+		var across: Vector2 = Vector2(along.y, -along.x)
+		var yaw: float = atan2(along.x, along.y)
+		var length: float = start.distance_to(finish)
+		for side: float in [-1.0, 1.0]:
+			var edge: Vector2 = (start + finish) * 0.5 + across * side * (RUNWAY_WIDTH * 0.5 - 1.6)
+			kit.box(Vector3(0.9, 0.05, length - 8.0), Vector3(edge.x, 0.045, edge.y), Structures.WHITE, false, Basis(Vector3.UP, yaw))
+		for end: int in range(2):
+			var tip: Vector2 = start if end == 0 else finish
+			var inward: Vector2 = along if end == 0 else -along
+			var middle: Vector2 = tip + inward * 38.0
+			for key: int in range(6):
+				for side: float in [-1.0, 1.0]:
+					var spot: Vector2 = middle + across * side * (3.4 + float(key) * 3.15)
+					kit.box(Vector3(1.8, 0.05, 30.0), Vector3(spot.x, 0.045, spot.y), Structures.WHITE, false, Basis(Vector3.UP, yaw))
+	var detail: Node3D = kit.build("StationDetail", STATION_SIGHT, PlaneActor.COLLISION_LAYER_WORLD)
+	add_child(detail)
+	var sign_at: Vector3 = _station_local(HANGAR_SPOTS[0], ground)
+	_add_sign(self, "WORKSHOP", sign_at + Vector3(-23.3, 10.0, 0.0), -PI * 0.5, 2.6)
+
+
+## A station place (metres right of the centre line, metres along from the
+## start end) in this node's own axes, at height [param y].
+func _station_local(place: Vector2, y: float) -> Vector3:
+	return Vector3(place.x, y, RUNWAY_LENGTH * 0.5 - place.y)
+
+
+# ---------------------------------------------------------------------------
+# Dispersal and taxiing (open world)
+# ---------------------------------------------------------------------------
+
+func pan_count() -> int:
+	return _pans.size()
+
+
+## Where an aeroplane stands on dispersal pan [param index]: in the middle
+## of it, on the ground, nose toward the perimeter track.
+func pan_transform(index: int) -> Transform3D:
+	var centre: Vector2 = _pans[index]
+	var toward: Vector2 = (_nearest_on_track(centre) - centre).normalized()
+	var spot: Vector3 = to_global(Vector3(centre.x, 0.0, centre.y))
+	var facing: Vector3 = global_transform.basis * Vector3(toward.x, 0.0, toward.y)
+	return Transform3D(Basis.looking_at(facing.normalized(), Vector3.UP), Vector3(spot.x, ground_y(spot), spot.z))
+
+
+## Where an aeroplane lines up to take off: on the centre line just inside
+## the start end of the main runway, pointing down it.
+func line_up_transform() -> Transform3D:
+	return Transform3D(Basis.looking_at(takeoff_direction(), Vector3.UP), runway_start() + takeoff_direction() * 30.0)
+
+
+## The way from [param from] (anywhere on the airfield, in the world) round
+## the perimeter track to the start of the main runway, as points on the
+## ground in the world.
+func taxi_route_to_runway(from: Vector3) -> PackedVector3Array:
+	var local: Vector3 = to_local(from)
+	var start: Vector2 = Vector2(0.0, RUNWAY_LENGTH * 0.5 - 30.0)
+	var route: PackedVector2Array = PackedVector2Array([Vector2(local.x, local.z)])
+	route.append_array(_route_on_track(Vector2(local.x, local.z), TRACK_CORNERS[0]))
+	route.append(Vector2(0.0, RUNWAY_LENGTH * 0.5))
+	route.append(start)
+	return _to_world(route)
+
+
+## The way from an aeroplane that has landed and stopped at [param from] to
+## dispersal pan [param pan]: off the runway across the grass to the nearest
+## stretch of the perimeter track, as grass-field pilots did, and round it.
+func taxi_route_to_pan(from: Vector3, pan: int) -> PackedVector3Array:
+	var local: Vector3 = to_local(from)
+	var here: Vector2 = Vector2(local.x, local.z)
+	var route: PackedVector2Array = PackedVector2Array([here])
+	var pan_spot: Vector2 = _pans[pan]
+	route.append_array(_route_on_track(here, _nearest_on_track(pan_spot)))
+	route.append(pan_spot)
+	return _to_world(route)
+
+
+## Points along the track from [param from] to [param to] (both on or near
+## it), the shorter way round, ending at [param to]'s place on the track.
+func _route_on_track(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var a: Array = _track_projection(from)
+	var b: Array = _track_projection(to)
+	var a_point: Vector2 = a[0]
+	var b_point: Vector2 = b[0]
+	var a_segment: int = a[1]
+	var b_segment: int = b[1]
+	var count: int = TRACK_CORNERS.size()
+	if a_segment == b_segment:
+		return PackedVector2Array([a_point, b_point])
+	var forward: PackedVector2Array = PackedVector2Array([a_point])
+	var index: int = a_segment
+	while index != b_segment:
+		index = (index + 1) % count
+		forward.append(TRACK_CORNERS[index])
+	forward.append(b_point)
+	var backward: PackedVector2Array = PackedVector2Array([a_point])
+	index = a_segment
+	while index != b_segment:
+		backward.append(TRACK_CORNERS[index])
+		index = (index - 1 + count) % count
+	backward.append(TRACK_CORNERS[(b_segment + 1) % count])
+	backward.append(b_point)
+	return forward if _length(forward) <= _length(backward) else backward
+
+
+## [point on the track nearest to spot, index of the stretch it is on].
+func _track_projection(spot: Vector2) -> Array:
+	var best: Vector2 = TRACK_CORNERS[0]
+	var best_segment: int = 0
+	for index: int in range(TRACK_CORNERS.size()):
+		var a: Vector2 = TRACK_CORNERS[index]
+		var b: Vector2 = TRACK_CORNERS[(index + 1) % TRACK_CORNERS.size()]
+		var point: Vector2 = Geometry2D.get_closest_point_to_segment(spot, a, b)
+		if point.distance_to(spot) < best.distance_to(spot):
+			best = point
+			best_segment = index
+	return [best, best_segment]
+
+
+static func _length(points: PackedVector2Array) -> float:
+	var total: float = 0.0
+	for index: int in range(points.size() - 1):
+		total += points[index].distance_to(points[index + 1])
+	return total
+
+
+func _to_world(points: PackedVector2Array) -> PackedVector3Array:
+	var result: PackedVector3Array = PackedVector3Array()
+	for point: Vector2 in points:
+		var spot: Vector3 = to_global(Vector3(point.x, 0.0, point.y))
+		if result.is_empty() or result[result.size() - 1].distance_to(spot) > 1.0:
+			result.append(Vector3(spot.x, ground_y(spot), spot.z))
+	return result
+
+
+## The point on the perimeter track (corners only) nearest to [param spot].
+func _nearest_on_track(spot: Vector2) -> Vector2:
+	var best: Vector2 = TRACK_CORNERS[0]
+	for index: int in range(TRACK_CORNERS.size()):
+		var a: Vector2 = TRACK_CORNERS[index]
+		var b: Vector2 = TRACK_CORNERS[(index + 1) % TRACK_CORNERS.size()]
+		var point: Vector2 = Geometry2D.get_closest_point_to_segment(spot, a, b)
+		if point.distance_to(spot) < best.distance_to(spot):
+			best = point
+	return best
 
 
 func _add_sign(parent: Node3D, text: String, place: Vector3, turn: float, height: float) -> void:

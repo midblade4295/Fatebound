@@ -11,6 +11,9 @@ const TOAST_TIME: float = 4.5
 
 ## The marker over wherever the mission in hand wants the pilot to go.
 var waypoint: WaypointMarker
+## The map, and the button that opens it.
+var map: WorldMap
+var map_button: Button
 
 var _action_button: Button
 var _action: Callable
@@ -53,8 +56,14 @@ func _ready() -> void:
 	_task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_task_label.custom_minimum_size = Vector2(560.0, 0.0)
 
-	_toast_label = _label(root, 34, UiStyle.WHITE)
-	_across_the_top(_toast_label, 300.0)
+	# News goes low on the screen, above the big button, out of the way.
+	_toast_label = _label(root, 30, UiStyle.WHITE)
+	_toast_label.anchor_left = 0.0
+	_toast_label.anchor_right = 1.0
+	_toast_label.anchor_top = 1.0
+	_toast_label.anchor_bottom = 1.0
+	_toast_label.offset_top = -262.0
+	_toast_label.offset_bottom = -212.0
 
 	_action_button = Button.new()
 	_action_button.name = "ActionButton"
@@ -99,6 +108,21 @@ func _ready() -> void:
 	_dialog_options.add_theme_constant_override(&"separation", 10)
 	column.add_child(_dialog_options)
 
+	map_button = Button.new()
+	map_button.name = "MapButton"
+	map_button.text = "MAP"
+	map_button.anchor_left = 1.0
+	map_button.anchor_right = 1.0
+	map_button.offset_left = -196.0
+	map_button.offset_right = -36.0
+	map_button.offset_top = 286.0
+	map_button.offset_bottom = 370.0
+	UiStyle.style_button(map_button, Teams.COLOR_BLUE, 30)
+	root.add_child(map_button)
+	map = WorldMap.new()
+	map.name = "Map"
+	root.add_child(map)
+
 	_fade = ColorRect.new()
 	_fade.color = Color(0.02, 0.03, 0.06, 0.0)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -107,6 +131,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	map_button.visible = not map.visible and not _dialog.visible
 	_toast_time = maxf(_toast_time - delta, 0.0)
 	_toast_label.modulate.a = clampf(_toast_time, 0.0, 1.0)
 	_fade.color.a = move_toward(_fade.color.a, 0.0, delta * 0.8)
@@ -119,7 +144,7 @@ func _process(delta: float) -> void:
 func offer(caption: String, action: Callable) -> void:
 	_action = action
 	_action_button.text = caption
-	_action_button.visible = caption != "" and not _dialog.visible
+	_action_button.visible = caption != "" and not _dialog.visible and not map.visible
 
 
 ## Does whatever the big button is offering.

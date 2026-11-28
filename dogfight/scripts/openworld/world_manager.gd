@@ -27,6 +27,10 @@ var weather: Weather
 ## of each that is a bomber, by seat number.
 var _air_starts: Dictionary[int, Transform3D] = {}
 var _routes: Dictionary[int, Array] = {}
+## Traffic: where each starts on the ground, and its job [home, pan,
+## destination, destination pan, route].
+var _ground_starts: Dictionary[int, Transform3D] = {}
+var _traffic: Dictionary[int, Array] = {}
 var _next_index: int = 0
 var _wingmen: int = 0
 
@@ -99,6 +103,9 @@ func _place_plane(slot: PilotSlot, force: bool) -> bool:
 		slot.plane.respawn(_air_starts[slot.index])
 		slot.plane.set_gear_down(false)
 		return true
+	if _ground_starts.has(slot.index):
+		slot.plane.respawn(_ground_starts[slot.index], true)
+		return true
 	var field: Airfield = home_base()
 	if not slot.is_local or field == null:
 		return super._place_plane(slot, force)
@@ -133,6 +140,19 @@ func add_fighter(data: PlaneData, team: Teams.Id, pilot: String, place: Transfor
 	return slot
 
 
+## One of the squadron going about his business: standing on dispersal pan
+## [param pan] at [param field], to fly [param route] and land at
+## [param destination] (on its pan [param destination_pan]). He starts at once.
+func add_traffic(data: PlaneData, pilot_name: String, field: Airfield, pan: int, destination: Airfield,
+		destination_pan: int, route: Array[Vector3]) -> PilotSlot:
+	var slot: PilotSlot = _new_seat(data, Teams.Id.TEAM_BLUE, pilot_name)
+	slot.grade = 3
+	_ground_starts[slot.index] = field.pan_transform(pan)
+	_traffic[slot.index] = [field, pan, destination, destination_pan, route]
+	_spawn_plane(slot)
+	return slot
+
+
 ## The same, standing on the runway of the player's airfield, to take off
 ## with them: the rest of the squadron.
 func add_wingman(data: PlaneData, pilot: String, skill: float) -> PilotSlot:
@@ -161,7 +181,9 @@ func remove_plane(slot: PilotSlot) -> void:
 		return
 	_roster.erase(slot)
 	_air_starts.erase(slot.index)
+	_ground_starts.erase(slot.index)
 	_routes.erase(slot.index)
+	_traffic.erase(slot.index)
 	if slot.controller != null and is_instance_valid(slot.controller):
 		slot.controller.queue_free()
 	var plane: PlaneActor = slot.plane
@@ -200,6 +222,22 @@ func _build_bot_stats(data: PlaneData, grade: int) -> PlaneStats:
 
 
 func _attach_controller(slot: PilotSlot) -> void:
+	if _traffic.has(slot.index):
+		var job: Array = _traffic[slot.index]
+		var traffic: TrafficPilot = TrafficPilot.new()
+		traffic.name = "Traffic_%d" % slot.index
+		traffic.plane = slot.plane
+		traffic.home = job[0]
+		traffic.home_pan = job[1]
+		traffic.destination = job[2]
+		traffic.destination_pan = job[3]
+		var route: Array[Vector3] = []
+		route.assign(job[4])
+		traffic.route = route
+		controllers_root.add_child(traffic)
+		slot.controller = traffic
+		traffic.begin()
+		return
 	if not _routes.has(slot.index):
 		super._attach_controller(slot)
 		return

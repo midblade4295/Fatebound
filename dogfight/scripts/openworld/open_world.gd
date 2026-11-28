@@ -65,6 +65,10 @@ func _ready() -> void:
 	world_hud.name = "WorldHUD"
 	add_child(world_hud)
 	world_hud.dialog_closed.connect(_on_dialog_closed)
+	world_hud.map.open_world = self
+	world_hud.map_button.pressed.connect(open_map)
+	# CLOSE on the map itself brings the flight controls back too.
+	world_hud.map.closed.connect(func() -> void: hud.visible = _workshop == null)
 	_people_the_stations()
 	pilot = FootPilot.new()
 	pilot.name = "Pilot"
@@ -98,9 +102,14 @@ func _process(delta: float) -> void:
 		if _return_time < 0.0:
 			_return_to_base()
 		return
+	if Input.is_action_just_pressed(GameSession.ACTION_MAP):
+		if world_hud.map.visible:
+			close_map()
+		else:
+			open_map()
 	if mode == Mode.ON_FOOT:
 		pilot.view_yaw = foot_camera.yaw
-		pilot.can_walk = not world_hud.is_talking() and _workshop == null
+		pilot.can_walk = not world_hud.is_talking() and _workshop == null and not world_hud.map.visible
 	_offer_what_can_be_done()
 	world_hud.show_place(_place_name())
 	world_hud.show_task(missions.task())
@@ -268,6 +277,27 @@ func _talk_to_mechanic(person: Person) -> void:
 			"Guns, engines, propellers, armour, or another aeroplane altogether. Bring her onto the station and I'll see to her." if not near_enough
 			else "What'll it be? I can fit anything you can pay for, and I've a Spitfire and a Mustang going if you have the gold.",
 			[{"label": "Open the workshop", "action": open_workshop, "disabled": not near_enough}, {"label": "Not now"}])
+
+
+# ---------------------------------------------------------------------------
+# The map
+# ---------------------------------------------------------------------------
+
+func open_map() -> void:
+	if _workshop != null or world_hud.is_talking():
+		return
+	world_hud.map.open()
+	# Its own drags and pinches: the flight controls stand down meanwhile.
+	hud.visible = false
+
+
+func close_map() -> void:
+	world_hud.map.close()
+	hud.visible = _workshop == null
+
+
+func is_map_open() -> bool:
+	return world_hud.map.visible
 
 
 # ---------------------------------------------------------------------------

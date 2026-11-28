@@ -34,6 +34,10 @@ var airfield_levels: Dictionary = {}
 ## The open world's villages: each a dictionary of name, x, y (north) and
 ## elevation. Empty for the arena.
 var villages: Array = []
+## Its towns (name, kind, x, y, radius, elevation) and landmarks (name,
+## kind, x, y, elevation).
+var towns: Array = []
+var landmarks: Array = []
 
 
 static func load_from(path: String) -> GroundMap:
@@ -62,6 +66,12 @@ static func load_from(path: String) -> GroundMap:
 	var places: Variant = data.get("villages", [])
 	if places is Array:
 		map.villages = places
+	var built: Variant = data.get("towns", [])
+	if built is Array:
+		map.towns = built
+	var marks: Variant = data.get("landmarks", [])
+	if marks is Array:
+		map.landmarks = marks
 	return map
 
 

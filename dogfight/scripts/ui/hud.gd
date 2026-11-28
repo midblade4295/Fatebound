@@ -28,6 +28,10 @@ const ALERT_TIME: float = 2.8
 ## The plane has to stand still out in the country this long (s) before the
 ## recovery menu comes up.
 const RECOVERY_MENU_DELAY: float = 1.0
+## In the open world: where the line of guidance and the ground crew's
+## panel sit, from the top of the screen.
+const WORLD_GUIDANCE_TOP: float = 66.0
+const WORLD_PANEL_TOP: float = 112.0
 ## The flight read-out warns of buffet past this share of the stalling angle.
 const BUFFET_WARNING: float = 0.88
 ## On the take-off run the tail counts as still down with the nose above this.
@@ -159,10 +163,33 @@ func bind(manager: MatchManager5v5, chase_camera: ChaseCamera, local_plane: Plan
 	_title_label.visible = has_player
 
 
-## The open world: no scoreboard, and the corner panel counts gold.
+## The open world: no scoreboard, and the corner panel counts gold. The
+## ground crew's and the tow's panels and the line of guidance move to a
+## compact strip along the top, so that nothing sits in the middle of the
+## screen while the plane is on the ground.
 func set_world_mode() -> void:
 	_world_mode = true
 	(get_node("Root/ScoreBar") as Control).visible = false
+	for panel: PanelContainer in [_service_panel, _recovery_panel]:
+		panel.anchor_top = 0.0
+		panel.anchor_bottom = 0.0
+		panel.grow_vertical = Control.GROW_DIRECTION_END
+		panel.offset_top = WORLD_PANEL_TOP
+		panel.offset_bottom = WORLD_PANEL_TOP
+		for button: Node in panel.find_children("*", "Button", true, false):
+			var compact: Button = button as Button
+			compact.custom_minimum_size = Vector2(compact.custom_minimum_size.x * 0.78, 78.0)
+			compact.add_theme_font_size_override(&"font_size", 22)
+		for title: Node in panel.find_children("*", "Label", true, false):
+			(title as Label).add_theme_font_size_override(&"font_size", 22)
+	for line: Label in [_center_message, _sub_message]:
+		line.anchor_top = 0.0
+		line.anchor_bottom = 0.0
+	_center_message.offset_top = 70.0
+	_center_message.offset_bottom = 150.0
+	_sub_message.offset_top = WORLD_GUIDANCE_TOP
+	_sub_message.offset_bottom = WORLD_GUIDANCE_TOP + 40.0
+	_sub_message.add_theme_font_size_override(&"font_size", 26)
 
 
 ## The pilot is walking: everything that belongs to the cockpit goes, and the

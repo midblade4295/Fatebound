@@ -75,6 +75,39 @@ VILLAGES = [
     ("Ashby Down", (-30500.0, -22000.0)),
 ]
 
+# Towns: bigger than villages, with streets, shops, a church and (for the
+# city) a cathedral. name, centre (x, y), radius of the built-up area (m), kind.
+# A coastal town's x is given as metres back from the cliffs instead (a
+# negative number), since the coast is not known until it is made.
+TOWNS = [
+    ("Kingsbury", (-15000.0, -14000.0), 650.0, "city"),
+    ("Ashwell Market", (-24000.0, -26000.0), 450.0, "town"),
+    ("Medbridge", (-29000.0, 27000.0), 500.0, "town"),
+    ("Tenterholt", (-35000.0, -33000.0), 420.0, "town"),
+    ("Sevenbourne", (-36500.0, 0.0), 440.0, "town"),
+    ("Folkhaven", (-1700.0, -2000.0), 450.0, "town"),
+    ("Northgate", (-1500.0, 19000.0), 430.0, "town"),
+]
+# Landmarks: name, kind, place (x, y; a negative x is metres back from the
+# cliffs), how much ground to level round it (m).
+LANDMARKS = [
+    ("Swingate Chain Home", "radar", (-480.0, -24500.0), 190.0),
+    ("Pevenham Chain Home", "radar", (-520.0, 9500.0), 190.0),
+    ("South Foreland Light", "lighthouse", (-70.0, -16500.0), 45.0),
+    ("North Foreland Light", "lighthouse", (-70.0, 29500.0), 45.0),
+    ("Castle Down", "castle", (-520.0, -6500.0), 170.0),
+    ("Martello Tower No. 3", "martello", (-140.0, -36500.0), 35.0),
+    ("Martello Tower No. 7", "martello", (-140.0, -33500.0), 35.0),
+    ("Martello Tower No. 9", "martello", (-140.0, -30000.0), 35.0),
+    ("Whitfield Mill", "windmill", (-8000.0, -5000.0), 35.0),
+    ("Stelling Mill", "windmill", (-20000.0, 15000.0), 35.0),
+    ("Herne Mill", "windmill", (-3000.0, 25500.0), 35.0),
+    ("Woodchurch Mill", "windmill", (-27500.0, -15000.0), 35.0),
+    ("Observer Post K.3", "observer", (-18500.0, -5000.0), 40.0),
+    ("Marsh Searchlight Battery", "searchlight", (-1500.0, -36000.0), 70.0),
+    ("Barham Gun Site", "flak", (-11000.0, 13500.0), 80.0),
+]
+
 EXPORT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "models", "world"))
 
 
@@ -140,6 +173,41 @@ def build_land(collection):
         land = land + (elevation - land) * (1.0 - cw.smoothstep(FLAT_INNER, FLAT_OUTER, distance))
         site_distance = np.minimum(site_distance, distance)
         airfields[name] = {"x": centre[0], "y": centre[1], "heading": heading, "elevation": elevation}
+    def place_of(spot):
+        """A site's (x, y): a negative x is metres back from the cliffs."""
+        sx, sy = spot
+        if sx < 0.0 and sx > -3000.0:
+            row = int(np.argmin(np.abs(rows - sy)))
+            return float(coast[row] + sx), sy
+        return sx, sy
+
+    def level(centre, flat, outer):
+        nonlocal land, site_distance
+        distance = np.hypot(x - centre[0], y - centre[1])
+        elevation = round(float(land[distance < max(flat, CELL * 0.75)].mean()), 1)
+        blend = 1.0 - cw.smoothstep(flat, outer, distance)
+        # Only the land: the cliff edge and the sea bed stay as they are.
+        blend = np.where(from_coast <= 0.0, blend, 0.0)
+        land = land + (elevation - land) * blend
+        site_distance = np.minimum(site_distance, distance - flat)
+        return elevation
+
+    towns = []
+    for name, spot, radius, kind in TOWNS:
+        cx, cy = place_of(spot)
+        row = int(np.argmin(np.abs(rows - cy)))
+        assert cx < coast[row] - 900.0, "%s is too near the sea" % name
+        elevation = level((cx, cy), radius, radius * 2.4)
+        towns.append({"name": name, "kind": kind, "x": round(cx, 1), "y": cy, "radius": radius, "elevation": elevation})
+    landmarks = []
+    for name, kind, spot, flat in LANDMARKS:
+        cx, cy = place_of(spot)
+        row = int(np.argmin(np.abs(rows - cy)))
+        assert cx < coast[row] - 30.0, "%s is in the sea" % name
+        elevation = level((cx, cy), flat, flat * 3.0)
+        landmarks.append({"name": name, "kind": kind, "x": round(cx, 1), "y": cy, "elevation": elevation,
+                          "coast_x": round(float(coast[row]), 1)})
+
     villages = []
     for name, centre in VILLAGES:
         row = int(np.argmin(np.abs(rows - centre[1])))
@@ -198,7 +266,7 @@ def build_land(collection):
               "coast": [round(float(value), 2) for value in coast],
               "lip": lip, "cliff_lean": cw.CLIFF_LEAN,
               "heights": [round(float(value), 1) for value in height[:, :lip + 1].ravel()],
-              "airfields": airfields, "villages": villages}
+              "airfields": airfields, "villages": villages, "towns": towns, "landmarks": landmarks}
     land_heights = height[from_coast <= 0.0]
     print("Land: %d vertices, %d faces in %d tiles; %.0f km north to south, %.0f to %.0f km west to east; %.0f to %.0f m high" % (
         len(verts), len(faces), len(tiles), NORTH_SOUTH / 1000.0, (coast.min() - WEST_EDGE) / 1000.0, (coast.max() - WEST_EDGE) / 1000.0,
@@ -215,6 +283,10 @@ def main():
         elevation = ground["airfields"][name]["elevation"]
         cw.build_airfield(name, centre, heading, elevation, world, tarmac, paint)
         print("Airfield %-12s at (%6.0f, %6.0f), %5.1f m up, runway heading %3.0f" % (name, centre[0], centre[1], elevation, heading))
+    for town in ground["towns"]:
+        print("Town     %-16s at (%6.0f, %6.0f), %5.1f m up, %s" % (town["name"], town["x"], town["y"], town["elevation"], town["kind"]))
+    for mark in ground["landmarks"]:
+        print("Landmark %-26s at (%6.0f, %6.0f), %5.1f m up, %s" % (mark["name"], mark["x"], mark["y"], mark["elevation"], mark["kind"]))
     for village in ground["villages"]:
         print("Village  %-16s at (%6.0f, %6.0f), %5.1f m up" % (village["name"], village["x"], village["y"], village["elevation"]))
     cw.EXPORT_DIR = EXPORT_DIR

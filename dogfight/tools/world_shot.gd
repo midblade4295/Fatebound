@@ -13,6 +13,14 @@ var _shot: String = "start"
 var _out: String = "/tmp/world_shot"
 var _frames: int = 150
 var _frame: int = 0
+## shot=view: a free camera at [_eye] looking at [_target] (world axes).
+var _eye: Vector3 = Vector3.ZERO
+var _target: Vector3 = Vector3.ZERO
+
+
+func _vector(text: String) -> Vector3:
+	var parts: PackedStringArray = text.split(",")
+	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 
 
 func _ready() -> void:
@@ -24,6 +32,11 @@ func _ready() -> void:
 			_shot = argument.trim_prefix("shot=")
 		elif argument.begins_with("out="):
 			_out = argument.trim_prefix("out=")
+		elif argument.begins_with("eye="):
+			_eye = _vector(argument.trim_prefix("eye="))
+			_shot = "view"
+		elif argument.begins_with("target="):
+			_target = _vector(argument.trim_prefix("target="))
 		elif argument.begins_with("frames="):
 			_frames = int(argument.trim_prefix("frames="))
 	_world = (load(GameSession.SCENE_WORLD) as PackedScene).instantiate() as OpenWorld
@@ -45,6 +58,20 @@ func _process(_delta: float) -> void:
 func _set_up() -> void:
 	var plane: PlaneActor = _world.world_manager.local_slot().plane
 	match _shot:
+		"view":
+			_world.world_hud.visible = false
+			_world.hud.visible = false
+			var camera: Camera3D = Camera3D.new()
+			camera.far = 40000.0
+			camera.fov = 60.0
+			add_child(camera)
+			camera.global_position = _eye
+			camera.look_at(_target, Vector3.UP)
+			camera.current = true
+			# The countryside grows round wherever the camera is.
+			_world.pilot.stand_at(_eye, 0.0)
+		"map":
+			_world.open_map()
 		"start":
 			_world.foot_camera.yaw = plane.global_transform.basis.get_euler().y + 0.5
 		"talk":
