@@ -29,6 +29,7 @@ var _placed: bool = true
 ## the hangar it also zooms by that factor (below 1 = closer); in a match it
 ## holds the chase camera turned that far.
 var _look: Vector3 = Vector3.ZERO
+var _field_landing: int = 0
 var _scene: Node
 ## Frames at the start that run at `_warp_scale` x speed to reach the action.
 var _warp_frames: int = 0
@@ -77,6 +78,10 @@ func _ready() -> void:
 				_look = Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 		elif argument.begins_with("roughlanding="):
 			_rough_landing = float(argument.trim_prefix("roughlanding="))
+		elif argument.begins_with("fieldlanding="):
+			# fieldlanding=1: the player is put on short finals to a field
+			# out in the country (fieldlanding=2: with the wheels up).
+			_field_landing = int(argument.trim_prefix("fieldlanding="))
 		elif argument.begins_with("takeoff="):
 			_takeoff_demo = argument.trim_prefix("takeoff=") == "1"
 		elif argument.begins_with("damage="):
@@ -184,6 +189,44 @@ func _fly_takeoff() -> void:
 			plane.input.press_gear()
 
 
+## Puts the player on short finals to a field well away from the airfields,
+## throttle closed, and holds the stick back as it settles.
+func _land_in_a_field(begin: bool) -> void:
+	var manager: MatchManager5v5 = _scene.get_node_or_null("MatchManager") as MatchManager5v5
+	if manager == null or manager.local_slot() == null:
+		return
+	var plane: PlaneActor = manager.local_slot().plane
+	if not plane.alive:
+		return
+	plane.input.throttle = 0.0
+	if not begin:
+		Input.action_release(GameSession.ACTION_PITCH_UP)
+		_press_axis(GameSession.ACTION_PITCH_DOWN, GameSession.ACTION_PITCH_UP, 0.35 if not plane.is_on_ground() else 0.6)
+		return
+	var map: GroundMap = plane.ground_map
+	var spot: Vector3 = Vector3(-1400.0, 0.0, 300.0)
+	for east: int in range(0, 12):
+		for south: int in range(-6, 7):
+			var x: float = -2600.0 + float(east) * 180.0
+			var z: float = float(south) * 150.0
+			var flat: bool = true
+			for ahead: int in range(0, 9):
+				if not map.is_land(x, z - float(ahead) * 60.0) or map.slope(x, z - float(ahead) * 60.0, 20.0) > deg_to_rad(2.2):
+					flat = false
+					break
+			if flat and spot.y == 0.0:
+				spot = Vector3(x, map.height(x, z), z)
+	var wheels_down: bool = _field_landing != 2
+	plane.set_engine_running(true)
+	plane.set_gear_down(wheels_down)
+	plane.throttle = 0.0
+	plane.speed = (plane.stats.landing_stall_speed if wheels_down else plane.stats.stall_speed) * 1.12
+	plane.teleport(Transform3D(Basis.looking_at(Vector3.FORWARD, Vector3.UP) * Basis.from_euler(Vector3(deg_to_rad(8.0), 0.0, 0.0)), spot + Vector3.UP * 12.0))
+	plane.gear_deploy = 1.0 if wheels_down else 0.0
+	plane.global_position.y -= plane.height_above_ground() - 0.7
+	plane.throw(Vector3.FORWARD * plane.speed + Vector3.DOWN * 1.2)
+
+
 ## Presses one of a pair of opposed Input actions by [param amount] (-1..1),
 ## undoing the player controller's stick curve so the plane gets that much.
 func _press_axis(negative: StringName, positive: StringName, amount: float) -> void:
@@ -212,6 +255,8 @@ func _process(_delta: float) -> void:
 		chase.look_by(Vector2(_look.x, _look.y))
 	if _rough_landing > 0.0 and _frame == 30:
 		_drop_player()
+	if _field_landing > 0 and _frame >= 30:
+		_land_in_a_field(_frame == 30)
 	if not _placed and _frame >= 30:
 		_placed = true
 		var manager: MatchManager5v5 = _scene.get_node_or_null("MatchManager") as MatchManager5v5

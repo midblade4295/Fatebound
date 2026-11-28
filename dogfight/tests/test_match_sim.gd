@@ -4,7 +4,7 @@ extends Node
 ##
 ##   godot --headless --fixed-fps 60 --path . res://tests/TestMatchSim.tscn
 ##
-## Prints MATCH_SIM_OK on success. Optional user args: `-- seed=7 duration=300 verbose=1`.
+## Prints MATCH_SIM_OK on success. Optional user args: `-- seed=7 duration=450 verbose=1`.
 
 const ARENA_SCENE: String = "res://scenes/arena/DogfightArena5v5.tscn"
 const MAX_SIM_SECONDS: float = 520.0
@@ -45,7 +45,7 @@ var _in_range_firing: int = 0
 
 func _ready() -> void:
 	var seed_value: int = 7
-	var duration: float = 300.0
+	var duration: float = 450.0
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("seed="):
 			seed_value = int(argument.trim_prefix("seed="))

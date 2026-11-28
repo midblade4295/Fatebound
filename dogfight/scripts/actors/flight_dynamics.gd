@@ -264,6 +264,9 @@ var altitude: float = 0.0: set = _set_altitude
 ## Height of the plane's centre above the ground under it, metres. INF when
 ## there is no ground under it (open sea is not something to stand on).
 var ground_gap: float = INF
+## How the ground under it slopes: metres of rise per metre toward +X and
+## toward +Z in the world. Zero on an airfield.
+var ground_slope: Vector2 = Vector2.ZERO
 ## Rolling resistance of that ground, as a share of the load on a wheel:
 ## about 0.03 on tarmac, 0.09 on grass.
 var rolling_drag: float = 0.03
@@ -495,8 +498,19 @@ func clearance(gap: float) -> float:
 	var lowest: float = INF
 	for index: int in range(CONTACT_COUNT):
 		if contact_enabled[index] != 0:
-			lowest = minf(lowest, (basis * contact_points[index]).y)
+			lowest = minf(lowest, _rise(basis * contact_points[index]))
 	return gap + lowest
+
+
+## Which way is straight out of the ground under the plane.
+func ground_normal() -> Vector3:
+	return Vector3(-ground_slope.x, 1.0, -ground_slope.y).normalized()
+
+
+## How much higher above the sloping ground a point is than the plane's
+## centre. [param offset] is from the centre, in the world's axes.
+func _rise(offset: Vector3) -> float:
+	return offset.y - ground_slope.x * offset.x - ground_slope.y * offset.z
 
 
 ## True while this Contact is on the ground.
@@ -906,7 +920,7 @@ func _advance(delta: float) -> void:
 	var moved: Vector3 = velocity * delta
 	displacement += moved
 	if is_finite(ground_gap):
-		ground_gap += moved.y
+		ground_gap += _rise(moved)
 		# Solid ground: whatever the springs made of it, nothing goes deeper
 		# than a dent. The plane is stopped there.
 		var dent: float = -clearance(ground_gap) - _deepest_allowed()
@@ -928,10 +942,13 @@ func _ground_loads() -> Vector3:
 	var push: Vector3 = Vector3.ZERO
 	var carried: float = 0.0
 	var to_plane: Basis = basis.transposed()
+	# The ground pushes straight out of itself, which on a hillside is not
+	# straight up: that is what makes a plane roll downhill.
+	var normal: Vector3 = ground_normal()
 	# Which way the wheels roll: along the nose, flat on the ground.
-	var ahead: Vector3 = Vector3(-basis.z.x, 0.0, -basis.z.z)
+	var ahead: Vector3 = -basis.z - normal * (-basis.z).dot(normal)
 	if ahead.length() < 0.05:
-		ahead = Vector3(basis.y.x, 0.0, basis.y.z)  # Standing on its nose or tail.
+		ahead = basis.y - normal * basis.y.dot(normal)  # Standing on its nose or tail.
 	ahead = ahead.normalized()
 	# The rudder bar itself (not the trim tab) works the tail wheel and brakes.
 	var rudder_bar: float = clampf(rudder, -1.0, 1.0)
@@ -941,13 +958,13 @@ func _ground_loads() -> Vector3:
 			_contact_touching[index] = 0
 			continue
 		var place: Vector3 = contact_points[index]
-		var dent: float = -(ground_gap + (basis * place).y)
+		var dent: float = -(ground_gap + _rise(basis * place)) * normal.y
 		if dent <= 0.0:
 			contact_load[index] = 0.0
 			_contact_touching[index] = 0
 			continue
 		var motion: Vector3 = velocity + basis * angular_velocity.cross(place)
-		var closing: float = -motion.y
+		var closing: float = -motion.dot(normal)
 		if _contact_touching[index] == 0:
 			_contact_touching[index] = 1
 			contact_impact[index] = maxf(contact_impact[index], maxf(closing, 0.01))
@@ -964,7 +981,7 @@ func _ground_loads() -> Vector3:
 		load = maxf(load, 0.0)
 		contact_load[index] = load
 		carried += load
-		var across_ground: Vector3 = Vector3(motion.x, 0.0, motion.z)
+		var across_ground: Vector3 = motion - normal * motion.dot(normal)
 		var grip: Vector3
 		if wheel:
 			var rolling: Vector3 = ahead
@@ -972,9 +989,9 @@ func _ground_loads() -> Vector3:
 			if index == Contact.TAIL_WHEEL:
 				# Rudder right turns the tail wheel to run out to the left.
 				var pace: float = across_ground.length() / TAIL_WHEEL_STEER_SPEED
-				rolling = ahead.rotated(Vector3.UP, rudder_bar * TAIL_WHEEL_STEER / (1.0 + pace * pace))
+				rolling = ahead.rotated(normal, rudder_bar * TAIL_WHEEL_STEER / (1.0 + pace * pace))
 				braking = 0.0
-			var sideways: Vector3 = rolling.cross(Vector3.UP)
+			var sideways: Vector3 = rolling.cross(normal)
 			var along: float = across_ground.dot(rolling)
 			var slip: float = across_ground.dot(sideways)
 			var side_grip: float = -TYRE_SIDE_GRIP * load * clampf(slip / maxf(absf(along) * TYRE_SLIP_PEAK, TYRE_CRAWL_SPEED), -1.0, 1.0)
@@ -984,11 +1001,11 @@ func _ground_loads() -> Vector3:
 		else:
 			# Metal, scraping: it drags against whichever way it is sliding.
 			grip = -across_ground * (SKID_GRIP * load / maxf(across_ground.length(), TYRE_CRAWL_SPEED))
-		var total: Vector3 = Vector3(grip.x, load, grip.z)
+		var total: Vector3 = grip + normal * load
 		push += total
 		# The ground pushes where the ground is: on the squashed tyre, not at
 		# the point the leg would reach if it could stretch right out.
-		_torque += (place + to_plane * Vector3(0.0, dent, 0.0)).cross(to_plane * total)
+		_torque += (place + to_plane * (normal * dent)).cross(to_plane * total)
 	weight_on_ground = clampf(carried / (mass * GRAVITY), 0.0, 3.0)
 	return push
 
@@ -1007,7 +1024,7 @@ func _deepest_allowed() -> float:
 	var lowest: float = INF
 	for index: int in range(CONTACT_COUNT):
 		if contact_enabled[index] != 0:
-			var height: float = (basis * contact_points[index]).y
+			var height: float = _rise(basis * contact_points[index])
 			if height < lowest:
 				lowest = height
 				lowest_index = index
@@ -1022,7 +1039,7 @@ func _deepest_allowed() -> float:
 ## happening, the plane is put to sleep: no more sums until something moves it.
 func _consider_sleeping(delta: float) -> void:
 	var holding: bool = weight_on_ground > 0.7 and velocity.length() < SLEEP_SPEED and angular_velocity.length() < SLEEP_SPIN \
-			and _standing_thrust() < _holding_force()
+			and _standing_thrust() + _slope_pull() < _holding_force()
 	if not holding:
 		_still_time = 0.0
 		return
@@ -1034,7 +1051,13 @@ func _consider_sleeping(delta: float) -> void:
 
 
 func _should_wake() -> bool:
-	return _standing_thrust() >= _holding_force() or not is_finite(ground_gap)
+	return _standing_thrust() + _slope_pull() >= _holding_force() or not is_finite(ground_gap)
+
+
+## How hard its own weight pulls a standing plane down the slope it is on.
+func _slope_pull() -> float:
+	var up: float = ground_normal().y
+	return mass * GRAVITY * sqrt(maxf(1.0 - up * up, 0.0))
 
 
 ## Thrust standing still at the present throttle, and the most the wheels

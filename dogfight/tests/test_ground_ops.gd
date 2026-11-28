@@ -112,6 +112,7 @@ class LandingCase:
 	var died: bool = false
 	var died_on_ground: bool = false
 	var death_height: float = 0.0
+	var death_place: Vector3 = Vector3.ZERO
 	var serviced: bool = false
 	var serviced_at: float = 0.0
 	var stopped_at: float = -1.0
@@ -548,7 +549,8 @@ func _add_case(label: String, plane: PlaneActor, across: float, along: float, pi
 		if not case.died:
 			case.died = true
 			case.died_on_ground = not case.touchdowns.is_empty() and _field.contains(plane.global_position)
-			case.death_height = plane.global_position.y - _field.surface_y())
+			case.death_height = plane.global_position.y - _field.surface_y()
+			case.death_place = plane.global_position)
 	plane.serviced.connect(func(_plane: PlaneActor) -> void:
 		case.serviced = true
 		case.serviced_at = _clock)
@@ -664,8 +666,8 @@ func _check_cases() -> void:
 				_check(not case.touchdowns.is_empty() and case.died, "a plane that stops on the enemy's airfield is lost")
 				_check(case.died_on_ground, "there, after landing")
 			"off the edge":
-				_check(not case.touchdowns.is_empty() and case.died, "running off the airfield's level ground into the rough ends it")
-				_check(not case.died_on_ground and absf(case.death_height) < 8.0, "out there, not on the airfield (%.1f m from its level)" % case.death_height)
+				_check(not case.touchdowns.is_empty() and case.died, "a bot that runs off its airfield and stops out in the country is not coming back: it is abandoned")
+				_check(not _field.contains(case.death_place), "out there, not on the airfield")
 	_check(_manager.team_score(Teams.Id.TEAM_BLUE) >= 2, "planes lost on the ground count as losses (blue has %d)" % _manager.team_score(Teams.Id.TEAM_BLUE))
 
 

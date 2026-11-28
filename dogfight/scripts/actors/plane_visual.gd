@@ -33,6 +33,13 @@ const VISUAL_SCALE: float = 1.0
 const SPINNER_SHARE: float = 0.21
 ## Points this close to a piece's lowest (m) count as what it stands on.
 const CONTACT_PATCH: float = 0.02
+## A wheel throws a dark patch on the ground under it from this height down
+## (m), this dark when it is touching, this big for a main wheel and for the
+## tail wheel (m across, m along), and lying this far off the ground.
+const WHEEL_SHADOW_REACH: float = 1.6
+const WHEEL_SHADOW_STRENGTH: float = 0.7
+const WHEEL_SHADOW_SIZES: Array[Vector2] = [Vector2(0.62, 0.95), Vector2(0.62, 0.95), Vector2(0.34, 0.5)]
+const WHEEL_SHADOW_LIFT: float = 0.03
 
 ## Model node for each PlaneActor.Part, in Part order.
 const PART_NODES: Array[StringName] = [
@@ -141,6 +148,7 @@ static var _unit_sphere: SphereMesh
 static var _unit_cylinder: CylinderMesh
 static var _particle_mesh: SphereMesh
 static var _hole_mesh: QuadMesh
+static var _flat_patch: PlaneMesh
 ## Every triangle of a mesh (three corners each), read once and kept.
 static var _triangles: Dictionary[Mesh, PackedVector3Array] = {}
 
@@ -154,6 +162,14 @@ var _rest_bases: Array[Basis] = []
 var _any_detached: bool = false
 var _propeller: Node3D
 var _prop_radius: float = 0.0
+## The patch under each wheel (left, right, tail), where each wheel's tyre
+## meets the ground in this node's own space, and the ground under the plane
+## as PlaneActor last reported it (see set_ground).
+var _wheel_shadows: Array[MeshInstance3D] = []
+var _wheel_spots: Array[Vector3] = []
+var _tail_wheel: Node3D
+var _ground_gap: float = INF
+var _ground_slope: Vector2 = Vector2.ZERO
 var _prop_disc: MeshInstance3D
 var _muzzle_flashes: Array[MeshInstance3D] = []
 var _muzzle_timers: Array[float] = []
@@ -204,6 +220,44 @@ func _process(delta: float) -> void:
 			if _muzzle_timers[index] <= 0.0 and _muzzle_flashes[index] != null and is_instance_valid(_muzzle_flashes[index]):
 				_muzzle_flashes[index].visible = false
 	_animate_controls(delta)
+	_place_wheel_shadows()
+
+
+## Says where the ground is: how far the plane's centre is above it (INF if
+## there is none near) and how it slopes (rise per metre toward +X and +Z).
+func set_ground(gap: float, slope: Vector2) -> void:
+	_ground_gap = gap
+	_ground_slope = slope
+
+
+## Lays the dark patch under each wheel that is near the ground, on the
+## ground, as it slopes.
+func _place_wheel_shadows() -> void:
+	if _wheel_shadows.is_empty():
+		return
+	var near: bool = is_finite(_ground_gap) and is_visible_in_tree()
+	var frame: Transform3D = global_transform
+	var normal: Vector3 = Vector3(-_ground_slope.x, 1.0, -_ground_slope.y).normalized()
+	for index: int in range(_wheel_shadows.size()):
+		var patch: MeshInstance3D = _wheel_shadows[index]
+		var there: bool = near
+		if there and index < GEAR_NODES.size():
+			there = _gear_deploy > 0.9 and has_gear_leg(index)
+		elif there:
+			there = _tail_wheel != null and is_instance_valid(_tail_wheel) and _model.is_ancestor_of(_tail_wheel)
+		if there:
+			var offset: Vector3 = frame.basis * _wheel_spots[index]
+			var height: float = _ground_gap + offset.y - _ground_slope.x * offset.x - _ground_slope.y * offset.z
+			there = height < WHEEL_SHADOW_REACH
+			if there:
+				height = maxf(height, 0.0)
+				var along: Vector3 = frame.basis.z - normal * frame.basis.z.dot(normal)
+				along = along.normalized() if along.length() > 0.05 else normal.cross(Vector3.RIGHT).normalized()
+				var size: Vector2 = WHEEL_SHADOW_SIZES[index] * (1.0 + height * 0.7)
+				patch.global_transform = Transform3D(Basis(normal.cross(along).normalized() * size.x, normal, along * size.y),
+						frame.origin + offset - Vector3.UP * height + normal * WHEEL_SHADOW_LIFT)
+				patch.set_instance_shader_parameter(&"strength", WHEEL_SHADOW_STRENGTH * (1.0 - height / WHEEL_SHADOW_REACH))
+		patch.visible = there
 
 
 ## (Re)builds the model for [param data] in [param team] colours, showing
@@ -261,6 +315,7 @@ func build(data: PlaneData, team: Teams.Id, fittings: Array[ComponentCard] = [])
 	var shown_deploy: float = _gear_deploy
 	_gear_deploy = -1.0
 	_apply_gear(maxf(shown_deploy, 0.0))
+	_build_wheel_shadows()
 	_propeller = _find_propeller()
 	_prop_radius = _measure_propeller()
 	if _propeller != null and _prop_broken:
@@ -300,6 +355,34 @@ func build(data: PlaneData, team: Teams.Id, fittings: Array[ComponentCard] = [])
 ## Factor from model units to plane units for this plane.
 func model_scale() -> float:
 	return VISUAL_SCALE
+
+
+## Makes the patch each wheel throws on the ground, and notes where each
+## tyre's lowest point is with the undercarriage down.
+func _build_wheel_shadows() -> void:
+	for old: MeshInstance3D in _wheel_shadows:
+		if is_instance_valid(old):
+			old.queue_free()
+	_wheel_shadows.clear()
+	_wheel_spots.clear()
+	_tail_wheel = _model.find_child(TAIL_WHEEL_NODE, true, false) as Node3D
+	var shown: float = _gear_deploy
+	_gear_deploy = -1.0
+	_apply_gear(1.0)
+	for node_name: StringName in [GEAR_NODES[0], GEAR_NODES[1], TAIL_WHEEL_NODE]:
+		var spot: Vector3 = _lowest_point(node_name)
+		_wheel_spots.append(spot if is_finite(spot.y) else Vector3.ZERO)
+		var patch: MeshInstance3D = MeshInstance3D.new()
+		patch.name = "WheelShadow"
+		patch.mesh = _flat_patch
+		patch.material_override = ToonMaterials.contact_shadow()
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		patch.top_level = true
+		patch.visible = false
+		add_child(patch)
+		_wheel_shadows.append(patch)
+	_gear_deploy = -1.0
+	_apply_gear(maxf(shown, 0.0))
 
 
 ## Radius of the propeller's disc, in metres (0 with no propeller).
@@ -1162,6 +1245,8 @@ static func _ensure_shared_meshes() -> void:
 	_unit_cylinder.height = 1.0
 	_unit_cylinder.radial_segments = 24
 	_unit_cylinder.rings = 1
+	_flat_patch = PlaneMesh.new()
+	_flat_patch.size = Vector2.ONE
 	_hole_mesh = QuadMesh.new()
 	_hole_mesh.material = ToonMaterials.bullet_hole()
 	_particle_mesh = SphereMesh.new()

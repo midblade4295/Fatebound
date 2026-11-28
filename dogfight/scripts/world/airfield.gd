@@ -12,16 +12,20 @@ extends Node3D
 ## The numbers below have to match the ones in that script.
 ##
 ## Planes do not find the airfield through the physics engine: PlaneActor
-## asks contains() / surface_y() directly. That keeps wheels-on-the-ground
+## asks contains() / ground_y() directly. That keeps wheels-on-the-ground
 ## exact and the same on every peer. The level ground still has a collider
 ## on the world layer for bullets, the camera and the bots' look-ahead rays;
-## planes are told to ignore it (see ground_body). Everywhere else the land
-## is an ordinary obstacle, and so are the hangars and the tower.
+## planes are told to ignore it (see ground_body). The hangars and the tower
+## are ordinary obstacles.
 
 const YARD: float = 0.9144
 ## Main runway 1,600 yards, the two others 1,100, all 50 yards wide.
 const RUNWAY_LENGTH: float = 1600.0 * YARD
 const RUNWAY_WIDTH: float = 50.0 * YARD
+## A runway's surface stands this far proud of the grass round it, and meets
+## it over this distance at its edge.
+const RUNWAY_LIFT: float = 0.12
+const RUNWAY_SHOULDER: float = 1.5
 const SECONDARY_LENGTH: float = 1100.0 * YARD
 ## The middle of each of the other two is this far to the left of the main
 ## runway's centre line and this far up or down it from its middle, and they
@@ -79,6 +83,13 @@ func build(owner_team: Teams.Id, ground: StaticBody3D) -> void:
 ## Height of the runways and the level ground round them, in the world.
 func surface_y() -> float:
 	return global_position.y
+
+
+## Height of the ground under [param world_position]: a runway's surface, or
+## the grass a little below it.
+func ground_y(world_position: Vector3) -> float:
+	var past_the_edge: float = distance_to_runways(world_position) - RUNWAY_WIDTH * 0.5
+	return surface_y() - RUNWAY_LIFT * smoothstep(-RUNWAY_SHOULDER * 0.5, RUNWAY_SHOULDER * 0.5, past_the_edge)
 
 
 ## How far [param world_position] is, over the ground, from the nearest

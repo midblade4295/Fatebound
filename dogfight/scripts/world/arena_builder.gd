@@ -92,6 +92,10 @@ const FIELD_CROP_SHARE: float = 0.62
 
 ## Both airfields, indexed by Teams.Id.
 var airfields: Array[Airfield] = []
+## The colliders of the land itself (the terrain and each airfield's level
+## ground). Planes do not bump into these: they stand on the land by
+## arithmetic (see PlaneActor._sense_ground).
+var ground_bodies: Array[StaticBody3D] = []
 ## The height of the land at any point.
 var ground_map: GroundMap
 ## How many of each were scattered (for the tests, and for curiosity).
@@ -150,8 +154,11 @@ func _build_land() -> void:
 			# Solid: the triangles of the mesh itself.
 			var body: StaticBody3D = StaticBody3D.new()
 			body.name = "%sBody" % piece_name
-			body.collision_layer = PlaneActor.COLLISION_LAYER_WORLD
+			# (Also on the ground layer: planes find the land under their
+			# wheels with a ray that sees nothing else.)
+			body.collision_layer = PlaneActor.COLLISION_LAYER_WORLD | PlaneActor.COLLISION_LAYER_GROUND
 			body.collision_mask = 0
+			ground_bodies.append(body)
 			var collider: CollisionShape3D = CollisionShape3D.new()
 			collider.name = "CollisionShape3D"
 			collider.shape = piece.mesh.create_trimesh_shape()

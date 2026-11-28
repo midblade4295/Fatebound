@@ -38,6 +38,8 @@ signal takedown(victim: PilotSlot, killer: PilotSlot)
 signal match_ended(winning_team: int)
 ## The local player's bounty changed (a kill, or a bill for repairs or fuel).
 signal bounty_changed(bounty: int)
+## The player's plane has been fetched home from the country, for [param cost] gold.
+signal recovered(cost: int)
 ## The other side has nobody left in the air.
 signal sky_cleared(winning_team: int)
 
@@ -96,6 +98,11 @@ var insured: bool = false
 var plane_lost: bool = false
 ## What repairs and fuel have cost them this sortie.
 var service_spent: int = 0
+## What of that went on having the plane fetched from where it came down.
+var recovery_spent: int = 0
+## The player walked away from a plane they could not, or would not, pay to
+## have fetched: the sortie was lost that way and not by being shot down.
+var abandoned: bool = false
 var _has_flown: bool = false
 
 var _scores: Array[int] = [0, 0]
@@ -244,6 +251,62 @@ func buy_service(repair: bool, refuel: bool) -> bool:
 	return true
 
 
+## True while the player is down in the country: stopped, in one piece, on
+## land but on no airfield. No ground crew comes out here. They can take off
+## again if the plane will, pay to have it fetched home (buy_recovery), or
+## walk away from it (abandon_plane).
+func can_recover() -> bool:
+	var player: PilotSlot = local_slot()
+	if player == null or phase != Phase.ACTIVE or outcome != Outcome.FLYING:
+		return false
+	return player.plane.is_down_in_the_country()
+
+
+## What fetching the player's plane home from where it is would cost.
+func recovery_cost() -> int:
+	var player: PilotSlot = local_slot()
+	return player.plane.recovery_cost() if player != null else 0
+
+
+## Pays for a lorry to bring the plane home, out of the bounty first and the
+## player's gold after that, and puts it down on its own airfield as it is:
+## still damaged, still short of fuel, engine stopped. From there the ground
+## crew can be paid as usual. Returns false (and nothing is done or charged)
+## if the plane is not down in the country or the fee cannot be met.
+func buy_recovery() -> bool:
+	if not can_recover() or arena == null:
+		return false
+	var player: PilotSlot = local_slot()
+	var field: Airfield = arena.airfield_for(player.team)
+	var cost: int = recovery_cost()
+	if field == null or cost > funds():
+		return false
+	var from_bounty: int = mini(cost, bounty)
+	bounty -= from_bounty
+	if cost > from_bounty:
+		Profile.spend_gold(cost - from_bounty)
+	service_spent += cost
+	recovery_spent += cost
+	var spot: int = _free_parking_spot(field, player)
+	player.plane.tow_home(field.parking_transform(spot if spot >= 0 else player.seat))
+	# Home is home, however it got there: the landing menu opens.
+	_has_flown = true
+	bounty_changed.emit(bounty)
+	recovered.emit(cost)
+	return true
+
+
+## Walks away from a plane that is down in the country. The sortie is lost
+## exactly as if it had been shot down: no bounty, and no plane without
+## insurance.
+func abandon_plane() -> bool:
+	if not can_recover():
+		return false
+	abandoned = true
+	local_slot().plane.destroy(null)
+	return true
+
+
 ## Banks the bounty and ends the sortie. Only from the player's own airfield,
 ## stopped. Returns false anywhere else.
 func cash_out() -> bool:
@@ -385,8 +448,12 @@ func _spawn_plane(slot: PilotSlot) -> void:
 		plane.ground_map = arena.ground_map
 	planes_root.add_child(plane, true)
 	for field: Airfield in plane.airfields:
-		# Planes stand on the airfield by arithmetic, not by bumping into it.
-		plane.add_collision_exception_with(field.ground_body)
+		# Planes stand on the ground by arithmetic, not by bumping into it.
+		if field.ground_body != null:
+			plane.add_collision_exception_with(field.ground_body)
+	if arena != null:
+		for ground: StaticBody3D in arena.ground_bodies:
+			plane.add_collision_exception_with(ground)
 	slot.plane = plane
 	_planes.append(plane)
 	bullet_system.register_plane(plane)

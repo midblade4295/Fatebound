@@ -25,6 +25,9 @@ extends CanvasLayer
 const KILL_FEED_LINES: int = 4
 const KILL_FEED_TIME: float = 5.0
 const ALERT_TIME: float = 2.8
+## The plane has to stand still out in the country this long (s) before the
+## recovery menu comes up.
+const RECOVERY_MENU_DELAY: float = 1.0
 ## The flight read-out warns of buffet past this share of the stalling angle.
 const BUFFET_WARNING: float = 0.88
 ## On the take-off run the tail counts as still down with the nose above this.
@@ -57,6 +60,12 @@ var _home: Airfield
 ## The landing menu: repair, refuel, both, or cash out. Built in code.
 var _service_panel: PanelContainer
 var _service_title: Label
+var _recovery_panel: PanelContainer
+var _recovery_title: Label
+var _tow_button: Button
+var _abandon_button: Button
+## How long the plane has been standing still out in the country (s).
+var _recovery_wait: float = 0.0
 var _repair_button: Button
 var _refuel_button: Button
 var _both_button: Button
@@ -173,10 +182,12 @@ func _update_clock() -> void:
 func _update_sortie() -> void:
 	if player == null:
 		_service_panel.visible = false
+		_recovery_panel.visible = false
 		return
 	var manager: MatchManager5v5 = match_manager
 	_title_label.text = "BOUNTY %d    next kill +%d" % [manager.bounty, manager.next_kill_value()]
 	_title_label.add_theme_color_override(&"font_color", UiStyle.GOLD if manager.bounty > 0 else UiStyle.WHITE)
+	_update_recovery()
 	var open: bool = manager.can_service()
 	_service_panel.visible = open
 	if not open:
@@ -193,6 +204,25 @@ func _update_sortie() -> void:
 	_both_button.text = "BOTH\n%d gold" % (repair + refuel) if repair > 0 and refuel > 0 else "BOTH\n-"
 	_both_button.disabled = repair <= 0 or refuel <= 0 or repair + refuel > funds
 	_cash_button.text = "CASH OUT\nbank %d gold" % manager.bounty
+
+
+## Down in the country: what it costs to be fetched home, or to walk away.
+func _update_recovery() -> void:
+	var manager: MatchManager5v5 = match_manager
+	# (Not the moment the wheels stop on a take-off run that went wrong: the
+	# menu waits until the plane has been still for a moment.)
+	var down: bool = manager.can_recover() and player.input.throttle <= PlaneActor.BRAKE_THROTTLE
+	_recovery_wait = _recovery_wait + get_process_delta_time() if down else 0.0
+	var open: bool = _recovery_wait >= RECOVERY_MENU_DELAY
+	_recovery_panel.visible = open
+	if not open:
+		return
+	var cost: int = manager.recovery_cost()
+	var short: bool = cost > manager.funds()
+	_recovery_title.text = "DOWN IN THE COUNTRY    carrying %d gold    you have %d" % [manager.bounty, Profile.gold]
+	_tow_button.text = "TOW TO BASE\n%d gold" % cost if not short else "TOW TO BASE\n%d gold - too dear" % cost
+	_tow_button.disabled = short
+	_abandon_button.text = "ABANDON\nlose plane and bounty"
 
 
 func _service_caption(job: String, cost: int, needed: bool, ordered: bool) -> String:
@@ -292,6 +322,10 @@ func _flight_guidance() -> String:
 			return "Ground crew at work... %d%%" % roundi(player.service_progress() * 100.0)
 		var at_home: bool = _home != null and _home.contains(player.global_position)
 		var wants_repair: bool = at_home and player.needs_service()
+		if match_manager.can_recover():
+			if player.input.throttle > PlaneActor.BRAKE_THROTTLE:
+				return ""
+			return "No ground crew out here - take off again, or pay to be towed home"
 		if match_manager.can_service():
 			if player.service_orders != 0:
 				return "Hold still - ground crew are on their way"
@@ -473,7 +507,7 @@ func _on_match_ended(winning_team: int) -> void:
 			_result_title.text = "HOME SAFE"
 			_result_title.add_theme_color_override(&"font_color", UiStyle.GOLD)
 		MatchManager5v5.Outcome.LOST:
-			_result_title.text = "KILLED"
+			_result_title.text = "ABANDONED" if manager.abandoned else "KILLED"
 			_result_title.add_theme_color_override(&"font_color", Color(1.0, 0.5, 0.45))
 		_:
 			# Nobody was flying: a battle between bots.
@@ -484,6 +518,7 @@ func _on_match_ended(winning_team: int) -> void:
 	_reward_label.text = _describe_rewards()
 	_results.visible = true
 	_service_panel.visible = false
+	_recovery_panel.visible = false
 	_joystick.visible = false
 	_fire_button.visible = false
 	_rudder_left.visible = false
@@ -500,8 +535,10 @@ func _describe_rewards() -> String:
 		return ""
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("Kills %d" % slot.kills)
-	if manager.service_spent > 0:
-		lines.append("Repairs and fuel: %d gold" % manager.service_spent)
+	if manager.recovery_spent > 0:
+		lines.append("Towed home: %d gold" % manager.recovery_spent)
+	if manager.service_spent > manager.recovery_spent:
+		lines.append("Repairs and fuel: %d gold" % (manager.service_spent - manager.recovery_spent))
 	if manager.outcome == MatchManager5v5.Outcome.HOME:
 		lines.append("Bounty banked: +%d gold" % manager.final_bounty)
 	else:
@@ -516,6 +553,16 @@ func _describe_rewards() -> String:
 		lines.append("Everything fitted to it is still yours")
 	lines.append("You have %d gold" % Profile.gold)
 	return "\n".join(lines)
+
+
+func _on_tow_pressed() -> void:
+	if match_manager.buy_recovery():
+		_alert_text = "Towed home - repair, refuel, or cash out"
+		_alert_time = ALERT_TIME
+
+
+func _on_abandon_pressed() -> void:
+	match_manager.abandon_plane()
 
 
 func _on_repair_pressed() -> void:
@@ -565,6 +612,23 @@ func _build_service_panel() -> void:
 	_both_button = _service_button(row, "BothButton", Teams.COLOR_BLUE, _on_both_pressed)
 	_cash_button = _service_button(row, "CashOutButton", UiStyle.GOLD, _on_cash_out_pressed)
 	(get_node("Root") as Control).add_child(_service_panel)
+	# The same again for a plane that has come down away from home: two buttons.
+	_recovery_panel = _service_panel.duplicate(0) as PanelContainer
+	_recovery_panel.name = "RecoveryPanel"
+	var recovery_column: VBoxContainer = _recovery_panel.get_child(0) as VBoxContainer
+	_recovery_title = recovery_column.get_child(0) as Label
+	var recovery_row: HBoxContainer = recovery_column.get_child(1) as HBoxContainer
+	for old: Node in recovery_row.get_children():
+		recovery_row.remove_child(old)
+		old.free()
+	_tow_button = _service_button(recovery_row, "TowButton", UiStyle.GOLD, _on_tow_pressed)
+	_abandon_button = _service_button(recovery_row, "AbandonButton", Teams.COLOR_RED, _on_abandon_pressed)
+	_tow_button.custom_minimum_size.x = 300.0
+	_abandon_button.custom_minimum_size.x = 300.0
+	# Clear of the throttle, which a pilot who means to fly out again needs.
+	_recovery_panel.offset_left = -70.0
+	_recovery_panel.offset_right = -70.0
+	(get_node("Root") as Control).add_child(_recovery_panel)
 
 
 func _service_button(row: HBoxContainer, button_name: String, color: Color, action: Callable) -> Button:

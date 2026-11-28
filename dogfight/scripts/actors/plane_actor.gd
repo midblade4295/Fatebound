@@ -105,6 +105,8 @@ const GUN_STATION_PARTS: Array[Part] = [Part.LEFT_WING, Part.RIGHT_WING, Part.LE
 
 const COLLISION_LAYER_WORLD: int = 1
 const COLLISION_LAYER_PLANES: int = 2
+## The land itself (terrain and airfields), for the ray that finds it.
+const COLLISION_LAYER_GROUND: int = 4
 
 # --- The pilot's hands and feet ---------------------------------------------------
 # The aeroplane itself is FlightDynamics: a rigid body in real gravity. These
@@ -186,6 +188,10 @@ const DEFAULT_BELLY_HEIGHT: float = 1.9
 ## Rolling resistance as a share of the load on a wheel: tarmac and grass.
 const ROLL_RUNWAY: float = 0.03
 const ROLL_GRASS: float = 0.09
+## Open country (pasture, crops, plough) is rougher going than mown grass.
+const ROLL_FIELD: float = 0.13
+## How far a tyre flattens where it stands (m).
+const TYRE_SQUASH: float = 0.03
 ## How much of their grip on tarmac the brakes have on grass.
 const GRASS_BRAKE_SHARE: float = 0.6
 ## Wheel brakes come on by themselves when the throttle is closed.
@@ -210,10 +216,13 @@ const GROUND_CRASH_SPEED: float = 10.0
 ## trapped under the wings helps: more lift and less drag (ground effect).
 ## That is all the help there is: the flare is the pilot's to fly.
 const GROUND_EFFECT_HEIGHT: float = 10.0
-## A plane this far under the surface as it crosses the edge of the island has
-## caught the lip with its wheels; further under, it has flown into the cliff.
-const LIP_DEPTH: float = 1.5
-const CLIFF_DEPTH: float = 6.0
+## The land is looked for under a plane once it is within this height of it
+## (m), and its slope is measured over this distance.
+const GROUND_SENSE_HEIGHT: float = 70.0
+const GROUND_SAMPLE: float = 3.0
+## A plane whose centre is this far under the land has flown into the face of
+## a cliff or a hillside too steep to land on.
+const UNDER_GROUND: float = 2.0
 
 # --- Landing -----------------------------------------------------------------------
 # How fast (m/s, straight down) a wheel or a hard point meets the ground. See _ground_strike().
@@ -273,9 +282,14 @@ const SERVICE_ALL: int = 3
 const REFUEL_PRICE: int = 60
 const REPAIR_PRICE_PER_JOB: int = 45
 const LEAST_SERVICE_PRICE: int = 5
-## A plane that comes to rest anywhere but its own airfield is not coming home:
+## A plane that comes to rest on the enemy's airfield is captured, and a
+## bot's that comes to rest anywhere but its own airfield is not coming home:
 ## after this long its pilot abandons it and it counts as lost.
 const STRANDED_TIME: float = 6.0
+## Having a plane fetched from where it came down: this much gold to send
+## the lorry, and this much more for every kilometre it has to come.
+const RECOVERY_PRICE: int = 60
+const RECOVERY_PRICE_PER_KM: int = 30
 
 ## A plane put straight into the air starts at this share of its top speed.
 const CRUISE_SPEED_RATIO: float = 0.8
@@ -446,7 +460,6 @@ var _underside_scraped: bool = false
 ## How fast the plane was coming down just before this tick's step, m/s.
 var _sink_before: float = 0.0
 ## Whether the plane was over an airfield last tick (to notice the edge).
-var _over_field: bool = false
 ## How far the bottom of the fuselage is below the plane's centre (from the model).
 var _belly_height: float = DEFAULT_BELLY_HEIGHT
 
@@ -528,6 +541,7 @@ func _process(_delta: float) -> void:
 		return
 	visual.set_propeller(_propeller_ratio())
 	visual.set_gear(gear_deploy, broken_gear_mask(), velocity)
+	visual.set_ground(flight.ground_gap, flight.ground_slope)
 	visual.set_propeller_broken(is_propeller_broken())
 	visual.set_part_damage(part_damage, velocity, has_flag(FLAG_BURNING))
 	visual.set_controls(control_state, rudder_state)
@@ -601,6 +615,68 @@ func is_parked_at_home() -> bool:
 		return false
 	var field: Airfield = airfield_at(global_position)
 	return field != null and field.team == team
+
+
+## Stopped out in the country: down in one piece, on land, off any airfield.
+## There is no ground crew here. It can take off again if it is able to, or
+## be fetched home for a fee (see recovery_cost and tow_home).
+func is_down_in_the_country() -> bool:
+	return alive and _on_ground and speed <= SERVICE_MAX_SPEED and airfield_at(global_position) == null
+
+
+## Gold to have the plane fetched home from where it is now: so much to send
+## the lorry, and so much a kilometre.
+func recovery_cost() -> int:
+	var home: Airfield = home_airfield()
+	if home == null:
+		return RECOVERY_PRICE
+	var away: Vector3 = global_position - home.runway_center()
+	var kilometres: float = Vector2(away.x, away.z).length() / 1000.0
+	return RECOVERY_PRICE + roundi(float(RECOVERY_PRICE_PER_KM) * kilometres / 5.0) * 5
+
+
+## Puts the plane down on its own airfield at [param place] (a point on the
+## ground, facing the way it should face), exactly as it is: damage, fuel and
+## all, engine stopped. On its wheels if it has them, on its belly if not.
+func tow_home(place: Transform3D) -> void:
+	var field: Airfield = airfield_at(place.origin)
+	if not alive or field == null:
+		return
+	global_transform = place.orthonormalized()
+	_engine_running = false
+	_engine_spool = 0.0
+	throttle = 0.0
+	input.clear()
+	input.throttle = 0.0
+	_stranded_time = 0.0
+	_service_time = 0.0
+	_air_time = 0.0
+	_was_flying = false
+	_arrival_sink = 0.0
+	_on_ground = true
+	_ground_field = field
+	flight.ground_slope = Vector2.ZERO
+	flight.aileron = 0.0
+	flight.elevator = 0.0
+	flight.rudder = 0.0
+	if gear_usable() and not _belly:
+		_stand_on_wheels(field)
+	else:
+		# A wreck is lifted off the lorry and set down on its belly.
+		_belly = true
+		_set_contacts()
+		var heading: float = global_transform.basis.get_euler().y
+		global_transform = Transform3D(Basis.from_euler(Vector3(0.0, heading, 0.0)), Vector3(place.origin.x, field.ground_y(place.origin), place.origin.z))
+		flight.reset(global_transform.basis, Vector3.ZERO)
+		global_position.y -= flight.clearance(0.0)
+		speed = 0.0
+		velocity = Vector3.ZERO
+		flight.altitude = global_position.y
+		flight.ground_gap = global_position.y - field.ground_y(global_position)
+		flight.weight_on_ground = 1.0
+	_read_angles_from_transform()
+	_refresh_status_flags()
+	reset_physics_interpolation()
 
 
 ## Gold to fill the tank from where it is now.
@@ -700,7 +776,7 @@ func height_above_ground() -> float:
 func surface_height_at(world_position: Vector3) -> float:
 	var field: Airfield = airfield_at(world_position)
 	if field != null:
-		return field.surface_y()
+		return field.ground_y(world_position)
 	return ground_map.height(world_position.x, world_position.z) if ground_map != null else 0.0
 
 
@@ -981,7 +1057,6 @@ func respawn(spawn_transform: Transform3D, parked: bool = false) -> void:
 	var field: Airfield = airfield_at(global_position) if parked else null
 	_on_ground = field != null
 	_ground_field = field
-	_over_field = field != null
 	_belly = false
 	_engine_running = not _on_ground
 	_engine_spool = 1.0 if _engine_running else 0.0
@@ -1044,7 +1119,7 @@ func _stand_on_wheels(field: Airfield) -> void:
 	_set_contacts()
 	var stand: Vector2 = flight.standing_attitude()
 	var heading: float = global_transform.basis.get_euler().y
-	global_transform = Transform3D(Basis.from_euler(Vector3(stand.x, heading, 0.0)), Vector3(global_position.x, field.surface_y() + stand.y, global_position.z))
+	global_transform = Transform3D(Basis.from_euler(Vector3(stand.x, heading, 0.0)), Vector3(global_position.x, field.ground_y(global_position) + stand.y, global_position.z))
 	speed = 0.0
 	velocity = Vector3.ZERO
 	flight.altitude = global_position.y
@@ -1064,7 +1139,6 @@ func teleport(new_transform: Transform3D) -> void:
 	_arrival_sink = 0.0
 	_crash_taken = 0.0
 	_underside_scraped = false
-	_over_field = airfield_at(new_transform.origin) != null
 	_spawn_shield = 0.0
 	global_transform = new_transform.orthonormalized()
 	velocity = forward() * speed
@@ -1262,18 +1336,13 @@ func _fly(steer: Vector2, delta: float) -> void:
 	# Where it is: how thick the air, and what ground (if any) is under it.
 	var field: Airfield = airfield_at(global_position)
 	flight.altitude = global_position.y
-	if field != null:
-		if not _over_field and not _cross_the_lip(field):
-			return
-		flight.ground_gap = global_position.y - field.surface_y()
-		flight.rolling_drag = ROLL_RUNWAY if field.is_on_runway(global_position) else ROLL_GRASS
-	else:
-		flight.ground_gap = INF
-	_over_field = field != null
+	_sense_ground(field)
+	if not alive:
+		return
 	_ground_field = field
 	_set_contacts()
 	# Brakes bite on a hard runway; on grass the wheels have less to grip.
-	var grip: float = 1.0 if field == null or field.is_on_runway(global_position) else GRASS_BRAKE_SHARE
+	var grip: float = 1.0 if field != null and field.is_on_runway(global_position) else GRASS_BRAKE_SHARE
 	flight.brake = grip if input.throttle <= BRAKE_THROTTLE else 0.0
 	flight.ground_effect = _ground_closeness()
 
@@ -1309,12 +1378,16 @@ func _fly(steer: Vector2, delta: float) -> void:
 			return
 	if _on_ground and field != null:
 		_tick_service(field, delta)
-		if field.team != team and speed < SERVICE_MAX_SPEED:
-			_stranded_time += delta
-			if _stranded_time >= STRANDED_TIME:
-				_die(recent_attacker())
-		else:
-			_stranded_time = 0.0
+	# Down on the enemy's airfield a plane is captured. Down in the country a
+	# human's plane waits to be fetched (see tow_home); a bot's is abandoned.
+	var captured: bool = field != null and field.team != team
+	var abandoned: bool = field == null and not is_human
+	if _on_ground and speed < SERVICE_MAX_SPEED and (captured or abandoned):
+		_stranded_time += delta
+		if _stranded_time >= STRANDED_TIME:
+			_die(recent_attacker())
+	else:
+		_stranded_time = 0.0
 
 
 ## Where the pilot puts the controls this tick: x = aileron (+ rolls right),
@@ -1417,8 +1490,10 @@ func _measure_undercarriage() -> void:
 	var tail_wheel: Vector3 = Vector3(0.0, -(DEFAULT_WHEEL_HEIGHT - 1.4), _belly_height * 2.3)
 	var contacts: Array[Vector3] = visual.undercarriage_contacts()
 	if contacts.size() >= 2:
-		main_wheel = contacts[0]
-		tail_wheel = contacts[1]
+		# A tyre under load is flat at the bottom: it stands that much lower
+		# than its round outline, bedded on the ground and not balanced on it.
+		main_wheel = contacts[0] + Vector3(0.0, TYRE_SQUASH, 0.0)
+		tail_wheel = contacts[1] + Vector3(0.0, TYRE_SQUASH * 0.6, 0.0)
 	var engine: AABB = _part_bounds(Part.ENGINE)
 	var wingtip: AABB = _part_bounds(Part.LEFT_WINGTIP)
 	var tail: AABB = _part_bounds(Part.TAIL)
@@ -1499,25 +1574,54 @@ func _ground_closeness() -> float:
 # On the ground
 # ---------------------------------------------------------------------------
 
-## The plane has just come in over the edge of an airfield. If it is above
-## the surface that is all there is to it. A little under, it has caught the
-## lip with whatever is lowest: it is lifted on to the top with its
-## undercarriage wrecked. Well under, it has flown into the cliff. Returns
-## false if the plane was destroyed.
-func _cross_the_lip(field: Airfield) -> bool:
-	var gap: float = global_position.y - field.surface_y()
-	var under: float = -flight.clearance(gap)
-	if under <= 0.05:
-		return true
-	if under > CLIFF_DEPTH:
+## Tells the flight model what ground is under the plane: how far down it
+## is, how it slopes and how well a wheel rolls on it.
+##
+## On an airfield the ground is dead level and known exactly: the runway's
+## surface, or the grass just below it. Anywhere else on land it is the
+## terrain itself, found with a ray straight down on to the same triangles
+## that are drawn, and measured again a few metres north and east for its
+## slope. So a plane can be put down in any field, and stands on a hillside
+## the way the hillside lies. Out of reach of the ground, and over the sea,
+## there is nothing to stand on at all (the sea is a wall: see _fly).
+##
+## A plane that is somehow well under the land has flown into a cliff from
+## the sea, or into a slope too steep to be a landing: it is destroyed.
+func _sense_ground(field: Airfield) -> void:
+	var here: Vector3 = global_position
+	flight.ground_slope = Vector2.ZERO
+	if field != null:
+		flight.ground_gap = here.y - field.ground_y(here)
+		flight.rolling_drag = ROLL_RUNWAY if field.is_on_runway(here) else ROLL_GRASS
+		return
+	if ground_map == null or not ground_map.is_land(here.x, here.z):
+		flight.ground_gap = INF
+		return
+	var about: float = ground_map.height(here.x, here.z)
+	if here.y - about > GROUND_SENSE_HEIGHT:
+		flight.ground_gap = INF
+		return
+	var level: float = _land_height(here, about)
+	var east: float = _land_height(here + Vector3(GROUND_SAMPLE, 0.0, 0.0), level)
+	var south: float = _land_height(here + Vector3(0.0, 0.0, GROUND_SAMPLE), level)
+	flight.ground_gap = here.y - level
+	flight.ground_slope = Vector2(east - level, south - level) / GROUND_SAMPLE
+	flight.rolling_drag = ROLL_FIELD
+	if flight.ground_gap < -UNDER_GROUND:
 		_die(recent_attacker())
-		return false
-	global_position.y += under
-	if under > LIP_DEPTH:
-		_break_gear(GEAR_LEFT | GEAR_RIGHT)
-		_impact_damage(Part.FUSELAGE, BELLY_FUSELAGE_DAMAGE)
-	flight.velocity.y = maxf(flight.velocity.y, 0.0)
-	return true
+
+
+## Height of the land under [param place], from the terrain's own triangles;
+## [param about] is roughly where to look, and the answer if there is no
+## terrain there to find.
+func _land_height(place: Vector3, about: float) -> float:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			Vector3(place.x, about + GROUND_SENSE_HEIGHT, place.z), Vector3(place.x, about - GROUND_SENSE_HEIGHT, place.z), COLLISION_LAYER_GROUND)
+	var found: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if found.is_empty():
+		return about
+	var point: Vector3 = found["position"]
+	return point.y
 
 
 ## Reads off what the ground did to the plane this tick: which wheels and

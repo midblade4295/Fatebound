@@ -8,6 +8,7 @@ const TOON_SHADER: Shader = preload("res://shaders/toon_plane.gdshader")
 const DAMAGE_SHADER: Shader = preload("res://shaders/toon_plane_damage.gdshader")
 const TRAIL_SHADER: Shader = preload("res://shaders/bullet_trail.gdshader")
 const HOLE_SHADER: Shader = preload("res://shaders/bullet_hole.gdshader")
+const CONTACT_SHADOW_SHADER: Shader = preload("res://shaders/contact_shadow.gdshader")
 const CLOUD_SHADER: Shader = preload("res://shaders/cloud.gdshader")
 
 static var _toon_cache: Dictionary[String, ShaderMaterial] = {}
@@ -59,6 +60,11 @@ static func bullet_trail() -> ShaderMaterial:
 ## in front of the surface they lie on.
 static func bullet_hole() -> ShaderMaterial:
 	return _effect("hole", HOLE_SHADER)
+
+
+## The dark patch under a tyre (strength is a per-instance parameter).
+static func contact_shadow() -> ShaderMaterial:
+	return _effect("contact_shadow", CONTACT_SHADOW_SHADER)
 
 
 static func _effect(key: String, shader: Shader) -> ShaderMaterial:

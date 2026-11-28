@@ -26,7 +26,8 @@ project in `../godot`; open `dogfight/project.godot` directly.
 
 Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
 `docs/coast_fields.png`, `docs/takeoff.png`, `docs/hangar.png`,
-`docs/three_fighters.png`.
+`docs/three_fighters.png`, `docs/field_landing.png`,
+`docs/wheels_on_ground.png`.
 
 ## Controls
 
@@ -352,8 +353,9 @@ HUD (CanvasLayer)                         hud.gd
   about 20 seconds (3.5 g at 237 mph), the Hurricane's 22 and the Mustang's
   19; the real ones took roughly 19, 20 and 22. The flaps are landing flaps
   and move only with the undercarriage: they do not drop in turns.
-- **A plane is only lost when it hits something:** the sea, the land,
-  or another aircraft hard enough. (A bot whose plane can no longer fly does
+- **A plane is only lost when it hits something:** the sea, a cliff, a
+  hillside flown into, a building, or another aircraft hard enough. Put down
+  on its wheels or its belly, any land will do (see Landing anywhere). (A bot whose plane can no longer fly does
   not ride it down: after 4 to 9 seconds, sooner if it is burning, the pilot
   bails out and the plane is lost there and then. A human pilot is never
   thrown out; gliding a wreck home is their business.) Whoever crippled it is credited (the enemy
@@ -367,13 +369,10 @@ HUD (CanvasLayer)                         hud.gd
 - **Hits follow the bullet's path.** `PlaneHitboxes` is read from the model:
   one or more boxes per piece (long pieces are measured in slices, and a
   panel's box is cut short where its control surface begins), padded by 0.3 m
-  for bullets. A path through none of them that still passes within 0.55 m
-  is a graze, given to the one part it came to first: the planes are their
-  real size, and a real fighter is a small target for a thumb. The bullet's
-  path, relative to the target's own motion, is traced through them. The
-  first box entered is the part that is hit, and the bullet carries on with
-  reduced energy into whatever lies behind. A path that clears every box by
-  more than the graze misses, and a part that has been shot off is no longer
+  for bullets. The bullet's path, relative to the target's own motion, is
+  traced through them. The first box entered is the part that is hit, and
+  the bullet carries on with reduced energy into whatever lies behind. A
+  path between the boxes misses, however close it came, and a part that has been shot off is no longer
   there to hit. Bullets are never tested against the shooter's own team.
 - **Impact energy.** Damage scales with the square of the closing speed between
   bullet and target (clamped to 0.45x-1.5x), so head-on passes hit harder than
@@ -413,6 +412,18 @@ HUD (CanvasLayer)                         hud.gd
     full throttle (`FUEL_ENDURANCE`), far longer throttled back, and a holed
     tank loses it faster. Out of fuel is a dead-stick landing. That, not a
     clock, is what limits a sortie.
+  - *Down in the country.* A plane can be landed on any land, not only at
+    home, and is not lost by it. But no ground crew comes out to a field:
+    there is nothing to repair, refuel or cash out. If it will still fly it
+    can take off again. Otherwise a lorry will fetch it for a fee,
+    **60 gold and 30 more for every kilometre** from its own airfield
+    (`PlaneActor.recovery_cost`), taken from the bounty first and the
+    pilot's gold after, like any other bill. It is put down at home exactly
+    as it was (damage, fuel, on its belly if that is how it came down) and
+    the landing menu opens. A pilot who cannot pay, or will not, can
+    **ABANDON** it: the sortie is lost as if they had been shot down.
+    (`MatchManager5v5.can_recover`, `buy_recovery`, `abandon_plane`.)
+    `docs/field_landing.png`.
   - *Killed.* The bounty is lost. So is the plane, which has to be bought
     again at full price, unless the sortie was insured. Whatever was fitted
     to it is kept. The Hurricane costs nothing, so there is always one to
@@ -431,7 +442,7 @@ HUD (CanvasLayer)                         hud.gd
   runway and for 400 m off each end of the main one (grass, for landing
   short or running long), and kept level along that line for a kilometre
   more, so no approach is into a hillside. Beyond the level ground the land
-  is solid and unforgiving. The battle area is 3.2 km in radius with a 9 km
+  rolls, and can be landed on wherever it is flat enough. The battle area is 3.2 km in radius with a 9 km
   ceiling (no one gets near it in a short sortie: it is ten minutes' climb to
   where these planes are fastest). Everyone starts parked on their own
   runway: engine off, wheels down, throttle closed. Brakes have less to
@@ -508,8 +519,27 @@ HUD (CanvasLayer)                         hud.gd
     engine at idle, a plane can be refuelled and repaired, including new legs,
     a new propeller and replacement parts; a wreck lying on its belly is
     jacked back onto its wheels first. The player pays for this (see The
-    sortie); a fire is put out for nothing. Stopped on the enemy's airfield, or
-    run off the airfield's level ground into the rough, it is lost.
+    sortie); a fire is put out for nothing. Stopped on the enemy's airfield it
+    is captured, and lost.
+  - *Landing anywhere.* The same wheels and hard points stand on any land.
+    On an airfield the ground is known exactly: the runway's surface, or
+    the grass 12 cm below it. Anywhere else a plane within 70 m of the land
+    finds it with a ray straight down on to the terrain's own triangles, the
+    ones that are drawn, and twice more a few metres off for the slope
+    (`PlaneActor._sense_ground`). The flight model stands the plane on that
+    sloping plane: each contact is measured against it, the ground pushes
+    along its normal and the tyres grip across it, so a plane sits on a
+    hillside the way the hillside lies, and rolls down one its brakes
+    cannot hold it on (`FlightDynamics.ground_slope`). Open country is
+    rougher going than mown grass (rolling resistance 0.13 against 0.09)
+    and the brakes bite as on grass. What an arrival breaks is judged
+    exactly as on a runway, with the speed the ground comes up to meet the
+    plane counted in: a gentle touchdown in a level field is a landing, a
+    hillside met at speed collapses the undercarriage or destroys the
+    plane, and a plane whose centre is 2 m under the land has flown into a
+    cliff. The sea is still the sea. Trees, boulders and cottages are
+    scenery and do not get in the way. A bot does not get towed: one that
+    comes to rest off its own airfield is abandoned after six seconds.
   - *Bots* start up in turn from the front of the line and fly the same
     take-off a player has to: steer down their own lane with rudder, stick
     forward to get the tail up, ease back at flying speed, then raise the
@@ -628,6 +658,18 @@ All tuning numbers (costs, XP, damage, turn rates) are first-pass values.
 - Clouds are primitive meshes built in code (`arena_builder.gd`). Planes are
   the Blender model described below.
 
+### Wheels on the ground
+
+A plane standing on its wheels has to look as if it is. The tyres' lowest
+points are within a centimetre of the surface they stand on (and bedded
+3 cm into it, as a loaded tyre is flat at the bottom); on the airfield's
+grass that surface is the grass, 12 cm below the runway's. Each wheel lays
+a dark patch on the ground under it (`shaders/contact_shadow.gdshader`,
+`PlaneVisual.set_ground`), fading out as it lifts off, because the sun's
+shadow map is too coarse to reach in under a tyre. The sun's own shadow is
+drawn with less bias than the engine's default so that it starts at the
+wheels and not a little way off.
+
 ### The countryside
 
 The battlefield is a stretch of chalk coast: rolling green hills, a
@@ -671,9 +713,11 @@ boulders and villages. `docs/coast_cliffs.png`, `docs/coast_fields.png`.
   high the land is: the bots keep their height above the ground under and
   ahead of them, the HUD's approach guidance measures from it, and the
   scatter stands things on it. It reads the numbers the Blender script
-  wrote, so it agrees with the mesh. The land and the airfields' level
-  ground have triangle-mesh colliders; a plane that touches the land
-  anywhere but its airfield's level ground is lost.
+  wrote, so it agrees with the mesh to within the bend of a grid square;
+  where a plane's wheels have to meet the ground it asks the mesh itself.
+  The land and the airfields' level ground have triangle-mesh colliders
+  (for bullets, the camera, the bots' look-ahead and that ray); planes do
+  not bump into them but stand on them by arithmetic.
 
 ### What bullets leave behind
 
@@ -836,12 +880,13 @@ GODOT=/path/to/godot tools/run_tests.sh            # add --strict to make typing
 | `TestFlight` | ten Spitfires each flown through one situation by a scripted hand: top speed, stalling speed and climb come out as real figures; hands off, a trimmed plane holds height at 1 g; flat out it holds the top speed for its height, which is faster than at sea level while the airspeed indicator reads lower; the air's density and the speed of sound follow the standard atmosphere; the engine holds full power to its critical altitude and loses it above, so there is a fastest height; the stalling speed is the same indicated and faster true; stick back takes it right round a loop; stick over rolls it right round at a fighter's rate; with the throttle closed and the stick held right back the wing is taken to the buffet and held there without letting go, the plane runs out of speed and its nose comes down by itself, and power flies it away; stick back with full rudder held on stalls it and it spins, going round and coming down fast, and stick forward with opposite rudder stops it; slamming the throttle open at low speed rolls and swings it left until trimmed out; a 60-degree bank held level is 2 g and turns at g x tan(bank) / speed without skidding; engine stopped, it glides; pushed to zero g it falls at 9.8 m/s^2 |
 | `TestDamageModel` | every part has a hit box from the model; bullet paths through them; live bullets with drop, drag and pass-through; **each hit leaves its hole on the piece it struck** (one in a solid engine, in and out of thin skin, one on every piece a bullet passes through, none from a miss), the part is drawn as damaged as it is and a repair removes holes and damage; a round into the runway leaves a mark and one into the sea does not; every bullet draws a smoke trail that outlasts it and then clears; no health value exists; shot-off parts leave the model as debris and take their attachments; a lost wingtip rolls the plane toward it and can be held level with stick and rudder; a lost wing rolls it over and over whatever the pilot does; a lost tail leaves nothing holding the nose into the air; a plane flies and turns without its rudder; less wing pulls less g for the same speed and angle of attack; a damaged engine cannot hold top speed; with one flap gone, lowering the flaps rolls the plane; planes are only lost by hitting the surface, credited to whoever crippled them |
 | `TestAudio` | every plane has its own engine loop and every kind of gun its own samples; the player's engine plays from the cockpit and the other nine in 3D; firing plays one of the fitted gun's samples; a bullet passing 6 m away is heard once and one 60 m away is not; the engine note rises in a dive; a dead engine falls silent and the fire is heard. It checks wiring, not how anything sounds |
-| `TestGroundOps` | everyone starts parked on their own runway, standing on three wheels at rest; the guns and an open throttle do nothing with the engine off; the ENGINE and throttle keys work; left to itself the plane swings left under power; steered, with the tail lifted and the stick eased back at flying speed, it flies off after a believable length of runway and not before flying speed; nothing jumps as the wheels leave (pitch, climb rate, acceleration and height are measured tick by tick); wheels-down drag; throttling back slows it; landings flown by a pilot who flares: gentle, firm, wheels-up, and what they break; fourteen arrivals dropped onto the runway at set sink rates, nose angles and banks, judged by what the contact did (nothing, strained wings, one leg, both legs, propeller, wingtip scraped or torn off, destroyed); braking to a stop; repairs at home including new parts, legs and propeller, a wreck jacked back onto its wheels; a plane stopped on the enemy's airfield or run off the island is lost; bots left alone take off undamaged and raise their wheels |
+| `TestGroundOps` | everyone starts parked on their own runway, standing on three wheels at rest; the guns and an open throttle do nothing with the engine off; the ENGINE and throttle keys work; left to itself the plane swings left under power; steered, with the tail lifted and the stick eased back at flying speed, it flies off after a believable length of runway and not before flying speed; nothing jumps as the wheels leave (pitch, climb rate, acceleration and height are measured tick by tick); wheels-down drag; throttling back slows it; landings flown by a pilot who flares: gentle, firm, wheels-up, and what they break; fourteen arrivals dropped onto the runway at set sink rates, nose angles and banks, judged by what the contact did (nothing, strained wings, one leg, both legs, propeller, wingtip scraped or torn off, destroyed); braking to a stop; repairs at home including new parts, legs and propeller, a wreck jacked back onto its wheels; a plane stopped on the enemy's airfield is lost, and so is a bot that runs off its airfield and stops out in the country; bots left alone take off undamaged and raise their wheels |
 | `TestAirframes` | each of the three planes, built from its own model as the game builds it: span, wheel track and propeller match the published figures to within 4 cm; shown at real size; the Mustang has four blades; the centre of gravity is 1.6 to 2.0 m above the wheels and they are a little ahead of it; it sits 10.5 to 13.5 degrees nose-up; the propeller clears the ground with the tail up; how far it must lean to touch a wingtip; the Spitfire's wheels fold outward and the others' inward; a full-power run-up on the brakes; then, with the hands and feet every plane has on the ground, the stick held hard over either way at 13, 22, 34, 49 and 67 mph: it turns, leans no more than a few degrees and never touches a wingtip or the propeller; and braked hard from a landing run with the tail up it stops without going on its nose |
+| `TestFieldLanding` | three sorties by a scripted player with the bots stood down. A landing in a field well away from both airfields: the plane survives with its undercarriage and propeller, each wheel is within 8 cm of the terrain that is drawn, it sits on its tail wheel; there is no landing menu, only the tow menu; the fee is 60 gold plus 30 a kilometre; paid, it comes out of the bounty first and the pilot's gold after, the plane is on its own airfield, engine stopped, with the same damage and fuel, it cannot be towed twice, and the landing menu takes over. Wheels up in a field: it slides in and bends its propeller, is towed home on its belly, and is jacked up and mended there. With 20 gold: the tow is refused and nothing is charged, ABANDON ends the sortie lost and the screen says so. Meanwhile a plane flown at the cliffs from the sea is destroyed at the cliff |
 | `TestCollisions` | box-overlap maths; a wingtip clip damages only the wingtips; a head-on destroys both; a pass three metres apart does nothing; team-mates can collide |
 | `TestPlayerFlow` | 1 player + 9 bots through Input actions and touch events: both fitted guns fire, the stick rolls the plane and pulling turns it, the right pedal skids the nose and it straightens when let go, with one gun taken off one gun fires, a drag on open sky swings the view while the plane flies straight on and the view returns by itself, a finger on the stick does not turn the camera, a crash kills: no new plane, BLUE a pilot short, the sortie ends lost and the screen says so |
 | `TestSortie` | three sorties by a scripted player with the bots stood down: five kills build a bounty of 100, 120, 150, 200 and 300; the sky is announced clear but the sortie goes on; shot up and short of fuel the plane is landed, the menu comes up with a price for repairs, for fuel and for both; REPAIR is paid from the bounty and only repairs are done, then fuel, neither twice; a bill that cannot be met is not run up, and the pilot's own gold pays when the bounty runs out; CASH OUT banks the bounty and ends the sortie. Then a Spitfire, uninsured: killed, the bounty and the Spitfire are lost and the fittings are not. Then insured: the premium is paid at take-off and the Spitfire survives its loss |
-| `TestMatchSim` (3 seeds) | a bots-only battle under one-life rules, everyone taking off first: 10 planes, nobody gets a second one, the pilots left match the losses, at least four losses in five minutes, zero friendly-fire hits, no clumping, few uncaused losses, few collisions, bot accuracy stays in a human-like 2-25% band |
+| `TestMatchSim` (3 seeds) | a bots-only battle under one-life rules, everyone taking off first: 10 planes, nobody gets a second one, the pilots left match the losses, at least four losses in seven and a half minutes (the planes are their real size, a small target, and only a bullet that goes through a part damages it), zero friendly-fire hits, no clumping, few uncaused losses, few collisions, bot accuracy stays in a human-like 2-25% band |
 | hangar / lobby | scenes load and the lobby hands over to the arena without script errors |
 
 Development tools, not tests: `tools/flight_lab.gd` (the flight model on its
