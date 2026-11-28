@@ -21,6 +21,9 @@ const ACTION_THROTTLE_UP: StringName = &"throttle_up"
 const ACTION_THROTTLE_DOWN: StringName = &"throttle_down"
 const ACTION_ENGINE: StringName = &"toggle_engine"
 const ACTION_GEAR: StringName = &"toggle_gear"
+## The open world's one button: get in, get out, talk.
+const ACTION_INTERACT: StringName = &"interact"
+const SCENE_WORLD: String = "res://scenes/world/OpenWorld.tscn"
 
 ## Planes per team. 5v5 by default.
 var team_size: int = 5
@@ -83,6 +86,7 @@ func _register_default_actions() -> void:
 	_add_key_action(ACTION_THROTTLE_DOWN, [KEY_F, KEY_PAGEDOWN])
 	_add_key_action(ACTION_ENGINE, [KEY_I])
 	_add_key_action(ACTION_GEAR, [KEY_G])
+	_add_key_action(ACTION_INTERACT, [KEY_X, KEY_ENTER])
 
 
 func _add_key_action(action: StringName, keys: Array[Key]) -> void:

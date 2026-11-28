@@ -277,7 +277,7 @@ func buy_recovery() -> bool:
 	if not can_recover() or arena == null:
 		return false
 	var player: PilotSlot = local_slot()
-	var field: Airfield = arena.airfield_for(player.team)
+	var field: Airfield = _recovery_field(player)
 	var cost: int = recovery_cost()
 	if field == null or cost > funds():
 		return false
@@ -287,13 +287,23 @@ func buy_recovery() -> bool:
 		Profile.spend_gold(cost - from_bounty)
 	service_spent += cost
 	recovery_spent += cost
-	var spot: int = _free_parking_spot(field, player)
-	player.plane.tow_home(field.parking_transform(spot if spot >= 0 else player.seat))
+	player.plane.tow_home(_recovery_stand(field, player))
 	# Home is home, however it got there: the landing menu opens.
 	_has_flown = true
 	bounty_changed.emit(bounty)
 	recovered.emit(cost)
 	return true
+
+
+## The airfield a plane that is down in the country is fetched to, and where
+## on it the plane is set down.
+func _recovery_field(player: PilotSlot) -> Airfield:
+	return arena.airfield_for(player.team)
+
+
+func _recovery_stand(field: Airfield, player: PilotSlot) -> Transform3D:
+	var spot: int = _free_parking_spot(field, player)
+	return field.parking_transform(spot if spot >= 0 else player.seat)
 
 
 ## Walks away from a plane that is down in the country. The sortie is lost

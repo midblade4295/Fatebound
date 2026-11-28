@@ -1,9 +1,10 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/openworld/open_world.gd" id="1_arena"]
 [ext_resource type="Environment" path="res://resources/env/arena_environment.tres" id="2_env"]
 [ext_resource type="Script" path="res://scripts/world/world_builder.gd" id="3_world"]
 [ext_resource type="Script" path="res://scripts/combat/bullet_system.gd" id="4_bullets"]
+[ext_resource type="Script" path="res://scripts/openworld/weather.gd" id="11_weather"]
 [ext_resource type="Script" path="res://scripts/combat/midair_collisions.gd" id="9_collisions"]
 [ext_resource type="Script" path="res://scripts/audio/battle_audio.gd" id="10_audio"]
 [ext_resource type="Script" path="res://scripts/openworld/world_manager.gd" id="5_match"]
@@ -52,6 +53,11 @@ shape = SubResource("WorldBoundaryShape3D_sea")
 [node name="Blue" type="Node3D" parent="SpawnPoints"]
 
 [node name="Red" type="Node3D" parent="SpawnPoints"]
+
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("sun", "world_environment")]
+script = ExtResource("11_weather")
+sun = NodePath("../Sun")
+world_environment = NodePath("../WorldEnvironment")
 
 [node name="Planes" type="Node3D" parent="."]
 

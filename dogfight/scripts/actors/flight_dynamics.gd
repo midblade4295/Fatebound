@@ -263,6 +263,13 @@ var angular_velocity: Vector3 = Vector3.ZERO
 var altitude: float = 0.0: set = _set_altitude
 ## Height of the plane's centre above the ground under it, metres. INF when
 ## there is no ground under it (open sea is not something to stand on).
+## The air itself, where the plane is: which way and how fast it is moving
+## over the ground (m/s, world axes; a gust, an updraft, the sink under a
+## storm) and how it is turning the plane over (rad/s, the plane's own axes:
+## the difference in the air from one wingtip to the other). Still air is
+## zero and zero. The wings feel only how they move through the air.
+var air_velocity: Vector3 = Vector3.ZERO
+var air_spin: Vector3 = Vector3.ZERO
 var ground_gap: float = INF
 ## How the ground under it slopes: metres of rise per metre toward +X and
 ## toward +Z in the world. Zero on an airfield.
@@ -893,13 +900,13 @@ func _level_excess(speed: float) -> float:
 # ---------------------------------------------------------------------------
 
 func _advance(delta: float) -> void:
-	var body_velocity: Vector3 = basis.transposed() * velocity
+	var body_velocity: Vector3 = basis.transposed() * (velocity - air_velocity)
 	airspeed = body_velocity.length()
 	indicated_airspeed = airspeed * sqrt(density_ratio)
 	mach = airspeed / sound_speed
 	alpha = atan2(-body_velocity.y, maxf(-body_velocity.z, 0.01)) if airspeed > 1.0 else 0.0
 	beta = asin(clampf(body_velocity.x / maxf(airspeed, 1.0), -1.0, 1.0))
-	_loads(body_velocity, angular_velocity,
+	_loads(body_velocity, angular_velocity - air_spin,
 			clampf(elevator + trim.x, -1.0, 1.0), clampf(aileron + trim.y, -1.0, 1.0), clampf(rudder + trim.z, -1.0, 1.0), true)
 	load_factor = _force.y / (mass * GRAVITY)
 	# The ground pushes back wherever the plane is touching it.

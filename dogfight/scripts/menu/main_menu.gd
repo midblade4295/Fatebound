@@ -45,6 +45,13 @@ const VIEW_SMOOTHING: float = 12.0
 const DOUBLE_TAP_TIME: float = 0.3
 const TAP_SLOP: float = 14.0
 
+## The mechanic's workshop in the open world is this screen, laid over the
+## world: no stage, no turntable and no camera of its own (the aeroplane
+## being worked on is the real one, standing outside), and DONE where the
+## hangar has BATTLE. Set it before the node goes into the tree.
+signal closed
+var workshop: bool = false
+
 var _plane_index: int = 0
 var _selected_card_id: StringName = &""
 ## The mount tile that was tapped, or -1 when a collection card was.
@@ -71,8 +78,8 @@ var _clock: float = 0.0
 var _collection_views: Array[CardView] = []
 var _slot_views: Array[CardView] = []
 
-@onready var _turntable: Node3D = $Stage/Turntable
-@onready var _camera: Camera3D = $Camera3D
+@onready var _turntable: Node3D = get_node_or_null("Stage/Turntable") as Node3D
+@onready var _camera: Camera3D = get_node_or_null("Camera3D") as Camera3D
 @onready var _coin_label: Label = %CoinLabel
 ## The switch for insuring sorties (the scene still calls it CrateButton).
 @onready var _insurance_button: Button = %CrateButton
@@ -94,7 +101,8 @@ var _buy_button: Button
 
 func _ready() -> void:
 	_apply_style()
-	_build_stage_floor()
+	if not workshop:
+		_build_stage_floor()
 	_plane_index = maxi(GameCatalog.PLANES.find(Profile.selected_plane()), 0)
 	_build_card_views()
 	_prev_plane.pressed.connect(_on_cycle_plane.bind(-1))
@@ -116,11 +124,16 @@ func _ready() -> void:
 	_selected_card_id = Profile.loadout[0]
 	_refresh()
 	_show_plane()
+	if workshop:
+		_battle_button.text = "DONE"
+		return
 	_build_view_hint()
 	_place_camera()
 
 
 func _process(delta: float) -> void:
+	if workshop:
+		return
 	_clock += delta
 	var blend: float = 1.0 - exp(-VIEW_SMOOTHING * delta)
 	_shown_yaw = lerp_angle(_shown_yaw, _view_yaw, blend)
@@ -133,6 +146,8 @@ func _process(delta: float) -> void:
 ## Touches that land on a panel never get here, so anything that does is on
 ## the open part of the screen around the plane.
 func _unhandled_input(event: InputEvent) -> void:
+	if workshop:
+		return
 	var touch: InputEventScreenTouch = event as InputEventScreenTouch
 	if touch != null:
 		if touch.pressed:
@@ -284,6 +299,10 @@ func _build_card_views() -> void:
 
 
 func _show_plane() -> void:
+	if workshop:
+		_shown_fittings = ",".join(Profile.loadout)
+		_refresh_plane_panel()
+		return
 	var data: PlaneData = GameCatalog.PLANES[_plane_index]
 	if _preview == null:
 		_preview = PlaneVisual.new()
@@ -473,6 +492,9 @@ func _on_select_plane() -> void:
 
 
 func _on_battle_pressed() -> void:
+	if workshop:
+		closed.emit()
+		return
 	GameSession.goto_lobby()
 
 

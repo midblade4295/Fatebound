@@ -367,6 +367,9 @@ var service_orders: int = 0
 @export var gear_deploy: float = 0.0
 
 # --- Arena limits, set by the match manager ---------------------------------
+## The weather, in the open world: storms, and the air inside them. Null in
+## the arena, where the air is always still.
+var weather: Weather
 var arena_center: Vector3 = Vector3.ZERO
 var arena_radius: float = 3200.0
 var arena_ceiling: float = 9000.0
@@ -485,6 +488,35 @@ func setup(data: PlaneData, plane_stats: PlaneStats, plane_team: Teams.Id, displ
 	pilot_name = display_name
 	owner_peer_id = peer_id
 	speed = stats.top_speed * CRUISE_SPEED_RATIO
+
+
+## Turns this plane into another aeroplane, or the same one fitted out
+## differently, where it stands: a new model, new performance, new guns. Its
+## damage and fuel stay as they are. Only for a plane parked on an airfield
+## (it is stood back on its wheels afterwards).
+func refit(data: PlaneData, plane_stats: PlaneStats) -> void:
+	var was_cockpit: bool = audio != null and audio.cockpit
+	plane_data = data
+	plane_id = data.id
+	stats = plane_stats
+	fitting_ids = stats.fitting_ids()
+	fitting_marks = PackedInt32Array(stats.fitting_marks)
+	visual.build(plane_data, team, stats.fittings)
+	hitboxes = PlaneHitboxes.from_visual(visual)
+	_measure_undercarriage()
+	_gun_muzzles = visual.gun_muzzles()
+	_gun_cooldowns.fill(0.0)
+	if audio != null:
+		audio.queue_free()
+	audio = PlaneAudio.new()
+	audio.name = "Audio%d" % Engine.get_physics_frames()
+	add_child(audio)
+	audio.setup(self)
+	audio.cockpit = was_cockpit
+	var field: Airfield = airfield_at(global_position)
+	if field != null:
+		var heading: float = global_transform.basis.get_euler().y
+		tow_home(Transform3D(Basis(Vector3.UP, heading), global_position))
 
 
 ## Makes this plane's gun spread repeatable. The match manager seeds every
@@ -1342,6 +1374,12 @@ func _fly(steer: Vector2, delta: float) -> void:
 	# Where it is: how thick the air, and what ground (if any) is under it.
 	var field: Airfield = airfield_at(global_position)
 	flight.altitude = global_position.y
+	if weather != null:
+		# Rough air, and air that is going up or down. (A plane on the ground
+		# is in the lee of it: nobody is blown over standing still.)
+		var gusts: Array[Vector3] = weather.air_at(global_position, 1.0 - flight.weight_on_ground)
+		flight.air_velocity = gusts[0]
+		flight.air_spin = gusts[1]
 	_sense_ground(field)
 	if not alive:
 		return

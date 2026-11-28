@@ -71,6 +71,10 @@ var _refuel_button: Button
 var _both_button: Button
 var _cash_button: Button
 var _sky_clear: bool = false
+## In the open world there are no sides' scores, and the pilot may be out of
+## the aeroplane (see set_world_mode and set_on_foot).
+var _world_mode: bool = false
+var _on_foot: bool = false
 
 @onready var _overlay: HudWorldOverlay = %WorldOverlay
 @onready var _radar: Radar = %Radar
@@ -155,8 +159,32 @@ func bind(manager: MatchManager5v5, chase_camera: ChaseCamera, local_plane: Plan
 	_title_label.visible = has_player
 
 
+## The open world: no scoreboard, and the corner panel counts gold.
+func set_world_mode() -> void:
+	_world_mode = true
+	(get_node("Root/ScoreBar") as Control).visible = false
+
+
+## The pilot is walking: everything that belongs to the cockpit goes, and the
+## stick stays (it walks them).
+func set_on_foot(on_foot: bool) -> void:
+	_on_foot = on_foot
+	for control: Control in [_fire_button, _rudder_left, _rudder_right, _engine_button, _gear_button, _throttle_lever,
+			_damage_diagram, _radar, _overlay, %LookArea as Control, _flight_label]:
+		control.visible = not on_foot
+	if on_foot:
+		_service_panel.visible = false
+		_recovery_panel.visible = false
+		_center_message.text = ""
+		_sub_message.text = ""
+
+
 func _process(delta: float) -> void:
 	if match_manager == null:
+		return
+	if _on_foot:
+		_title_label.text = "GOLD %d" % Profile.gold
+		_title_label.add_theme_color_override(&"font_color", UiStyle.GOLD)
 		return
 	_update_clock()
 	_update_flight_panel()
@@ -186,6 +214,8 @@ func _update_sortie() -> void:
 		return
 	var manager: MatchManager5v5 = match_manager
 	_title_label.text = "BOUNTY %d    next kill +%d" % [manager.bounty, manager.next_kill_value()]
+	if _world_mode:
+		_title_label.text = "GOLD %d    BOUNTY %d" % [Profile.gold, manager.bounty]
 	_title_label.add_theme_color_override(&"font_color", UiStyle.GOLD if manager.bounty > 0 else UiStyle.WHITE)
 	_update_recovery()
 	var open: bool = manager.can_service()

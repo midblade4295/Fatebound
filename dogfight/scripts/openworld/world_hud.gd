@@ -1,0 +1,203 @@
+class_name WorldHud
+extends CanvasLayer
+## What the open world adds to the screen: one big button for whatever can be
+## done here (get in, get out, talk), where the pilot is, what they have been
+## asked to do, a line of news now and then, and a panel for talking to
+## people: a heading, what they say, and the answers there are to give.
+
+signal dialog_closed
+
+const TOAST_TIME: float = 4.5
+
+var _action_button: Button
+var _action: Callable
+var _place_label: Label
+var _task_label: Label
+var _toast_label: Label
+var _toast_time: float = 0.0
+var _dialog: PanelContainer
+var _dialog_title: Label
+var _dialog_text: Label
+var _dialog_options: VBoxContainer
+var _fade: ColorRect
+
+
+func _ready() -> void:
+	layer = 2
+	var root: Control = Control.new()
+	root.name = "Root"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_place_label = _label(root, 30, UiStyle.WHITE)
+	_across_the_top(_place_label, 22.0)
+
+	_task_label = _label(root, 24, UiStyle.GOLD)
+	_task_label.position = Vector2(36.0, 250.0)
+	_task_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_task_label.custom_minimum_size = Vector2(560.0, 0.0)
+
+	_toast_label = _label(root, 34, UiStyle.WHITE)
+	_across_the_top(_toast_label, 300.0)
+
+	_action_button = Button.new()
+	_action_button.name = "ActionButton"
+	_action_button.custom_minimum_size = Vector2(360.0, 120.0)
+	_action_button.anchor_left = 0.5
+	_action_button.anchor_right = 0.5
+	_action_button.anchor_top = 1.0
+	_action_button.anchor_bottom = 1.0
+	_action_button.offset_left = -180.0
+	_action_button.offset_right = 180.0
+	_action_button.offset_top = -190.0
+	_action_button.offset_bottom = -70.0
+	UiStyle.style_button(_action_button, UiStyle.GOLD, 34)
+	_action_button.visible = false
+	_action_button.pressed.connect(press_action)
+	root.add_child(_action_button)
+
+	_dialog = PanelContainer.new()
+	_dialog.name = "Dialog"
+	_dialog.add_theme_stylebox_override(&"panel", UiStyle.panel(Color(UiStyle.NAVY, 0.95), 26, UiStyle.OUTLINE, 5, 26))
+	_dialog.anchor_left = 0.5
+	_dialog.anchor_right = 0.5
+	_dialog.anchor_top = 0.5
+	_dialog.anchor_bottom = 0.5
+	_dialog.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_dialog.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_dialog.custom_minimum_size = Vector2(1040.0, 0.0)
+	_dialog.visible = false
+	root.add_child(_dialog)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 16)
+	_dialog.add_child(column)
+	_dialog_title = Label.new()
+	UiStyle.style_label(_dialog_title, 38, UiStyle.GOLD, 8)
+	column.add_child(_dialog_title)
+	_dialog_text = Label.new()
+	UiStyle.style_label(_dialog_text, 26, Color(0.9, 0.95, 1.0), 5)
+	_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialog_text.custom_minimum_size = Vector2(980.0, 0.0)
+	column.add_child(_dialog_text)
+	_dialog_options = VBoxContainer.new()
+	_dialog_options.add_theme_constant_override(&"separation", 10)
+	column.add_child(_dialog_options)
+
+	_fade = ColorRect.new()
+	_fade.color = Color(0.02, 0.03, 0.06, 0.0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_fade)
+
+
+func _process(delta: float) -> void:
+	_toast_time = maxf(_toast_time - delta, 0.0)
+	_toast_label.modulate.a = clampf(_toast_time, 0.0, 1.0)
+	_fade.color.a = move_toward(_fade.color.a, 0.0, delta * 0.8)
+	if Input.is_action_just_pressed(GameSession.ACTION_INTERACT):
+		press_action()
+
+
+## Offers one thing to do ([param caption] on the big button), or nothing
+## with an empty caption.
+func offer(caption: String, action: Callable) -> void:
+	_action = action
+	_action_button.text = caption
+	_action_button.visible = caption != "" and not _dialog.visible
+
+
+## Does whatever the big button is offering.
+func press_action() -> void:
+	if _action_button.visible and _action.is_valid():
+		_action.call()
+
+
+func action_caption() -> String:
+	return _action_button.text if _action_button.visible else ""
+
+
+func show_place(place: String) -> void:
+	_place_label.text = place
+
+
+func show_task(task: String) -> void:
+	_task_label.text = task
+
+
+## A line of news in the middle of the screen for a few seconds.
+func toast(news: String) -> void:
+	_toast_label.text = news
+	_toast_time = TOAST_TIME
+
+
+## Blacks the screen out for a moment (being fetched, being fished out).
+func blink() -> void:
+	_fade.color.a = 1.0
+
+
+func is_talking() -> bool:
+	return _dialog.visible
+
+
+## Opens the panel: who is speaking, what they say, and the answers. Each
+## answer is {"label": String, "action": Callable, "disabled": bool}; an
+## answer with no action only closes the panel.
+func talk(title: String, text: String, answers: Array[Dictionary]) -> void:
+	_dialog_title.text = title
+	_dialog_text.text = text
+	for old: Node in _dialog_options.get_children():
+		_dialog_options.remove_child(old)
+		old.queue_free()
+	for answer: Dictionary in answers:
+		var button: Button = Button.new()
+		button.text = String(answer.get("label", "..."))
+		button.custom_minimum_size = Vector2(0.0, 84.0)
+		button.disabled = bool(answer.get("disabled", false))
+		UiStyle.style_button(button, UiStyle.GOLD if answer.has("action") else Teams.COLOR_BLUE, 28)
+		var action: Callable = answer.get("action", Callable())
+		button.pressed.connect(_on_answer.bind(action))
+		_dialog_options.add_child(button)
+	_dialog.visible = true
+	_action_button.visible = false
+
+
+func close_talk() -> void:
+	if _dialog.visible:
+		_dialog.visible = false
+		dialog_closed.emit()
+
+
+## The answers on offer, as their buttons (for the tests).
+func answers() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for child: Node in _dialog_options.get_children():
+		buttons.append(child as Button)
+	return buttons
+
+
+func _on_answer(action: Callable) -> void:
+	# The answer may open another panel: close this one first.
+	close_talk()
+	if action.is_valid():
+		action.call()
+
+
+## Stretches a label across the screen, [param down] pixels from the top.
+func _across_the_top(label: Label, down: float) -> void:
+	label.anchor_left = 0.0
+	label.anchor_right = 1.0
+	label.offset_left = 0.0
+	label.offset_right = 0.0
+	label.offset_top = down
+	label.offset_bottom = down + 50.0
+
+
+func _label(root: Control, size: int, color: Color) -> Label:
+	var label: Label = Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiStyle.style_label(label, size, color, 7)
+	root.add_child(label)
+	return label
