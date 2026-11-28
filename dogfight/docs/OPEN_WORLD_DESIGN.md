@@ -234,7 +234,7 @@ random, for gold, so there is always something to fly.
 
 ---
 
-## 6. What is built (version 0.18.0)
+## 6. What is built (version 0.19.0)
 
 | Part | State |
 | --- | --- |
@@ -247,4 +247,9 @@ random, for gold, so there is always something to fly.
 | Chapter 1 (four story missions) and three side quests | built |
 | Bf 109 E and He 111, to their real dimensions | built (`tools/blender/warbirds.py`) |
 | Chapters 2–9, the other side quests, bomber gunners, night, France | designed here, not built |
+| Seven towns, fifteen landmarks, 34 farms; detailed stations with perimeter tracks and dispersal | built (0.19.0) |
+| The map | built (0.19.0) |
+| The squadron's traffic: taxi, take off, fly, land, taxi in | built (0.19.0) |
+| Ground crew, airmen, pilots at readiness, townsfolk | built (0.19.0), walking about but not to talk to |
+| Random events with radio calls: dogfights, raiders, maydays | built (0.19.0) |
 | The arena (5v5 battle) | still in the code and the tests, no longer reachable from the game |

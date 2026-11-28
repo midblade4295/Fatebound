@@ -77,6 +77,12 @@ static func load_from(path: String) -> GroundMap:
 
 ## Height of the ground at a point, metres above the sea. 0 over the sea
 ## (and beyond the edge of the map, which is sea too).
+##
+## Each row's grid points are spread from the west edge to that row's own
+## point on the coast, so between two rows a point is found by how far it is
+## from the edge toward the coast THERE (the coast between the rows), not by
+## its plain x: that is how the land's mesh is made, and near a wandering
+## coast it is the difference between the top of the cliff and the sea.
 func height(x: float, z: float) -> float:
 	var along: float = -z
 	var last: int = _axis.size() - 1
@@ -84,7 +90,27 @@ func height(x: float, z: float) -> float:
 		return 0.0
 	var row: int = clampi(_axis.bsearch(along) - 1, 0, last - 1)
 	var share: float = (along - _axis[row]) / (_axis[row + 1] - _axis[row])
-	return lerpf(_row_height(row, x), _row_height(row + 1, x), share)
+	var coast: float = lerpf(_coast[row], _coast[row + 1], share)
+	if x >= coast + _cliff_lean or x <= _west:
+		return 0.0
+	var edge: int = _columns - 1
+	if x >= coast:
+		# On the cliff face itself.
+		var lip: float = lerpf(_heights[row * _columns + edge], _heights[(row + 1) * _columns + edge], share)
+		return lerpf(lip, 0.0, (x - coast) / _cliff_lean)
+	var reach: float = (x - _west) / (coast - _west)
+	return lerpf(_height_at_reach(row, reach), _height_at_reach(row + 1, reach), share)
+
+
+## Height on one row of the grid, [param reach] of the way from the west
+## edge (0) to the row's lip (1).
+func _height_at_reach(row: int, reach: float) -> float:
+	var edge: int = _columns - 1
+	var place: float = _column_axis[0] + reach * (_column_axis[edge] - _column_axis[0])
+	var column: int = clampi(_column_axis.bsearch(place) - 1, 0, edge - 1)
+	var share: float = clampf((place - _column_axis[column]) / (_column_axis[column + 1] - _column_axis[column]), 0.0, 1.0)
+	var start: int = row * _columns
+	return lerpf(_heights[start + column], _heights[start + column + 1], share)
 
 
 ## True where there is land under a point (not sea, not the cliff face).

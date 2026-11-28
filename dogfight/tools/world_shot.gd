@@ -72,6 +72,36 @@ func _set_up() -> void:
 			_world.pilot.stand_at(_eye, 0.0)
 		"map":
 			_world.open_map()
+		"radio":
+			_world.events.start("dogfight").calls = true
+			var happening: EventDirector.Happening = _world.events.current
+			_world.world_hud.radio(happening.title, happening.text, _world.events.answer)
+		"traffic":
+			var flying: PilotSlot = _world.traffic.live_slots()[0]
+			_world.chase_camera.set_target(flying.plane)
+			_world.chase_camera.camera.current = true
+			_world.chase_camera.snap_to_target()
+		"landing":
+			var hawkinge: Airfield = _world.world.airfield_named("Hawkinge")
+			var lander: PilotSlot = _world.traffic.depart(hawkinge)
+			(lander.controller as TrafficPilot).put_on_final(900.0)
+			_world.chase_camera.set_target(lander.plane)
+			_world.chase_camera.camera.current = true
+			_world.chase_camera.snap_to_target()
+			_world.hud.visible = false
+		"crew":
+			var station: Airfield = _world.world.airfield_named("Hawkinge")
+			var parked: Transform3D = _world.traffic.parked_at(station)[0][0]
+			_world.pilot.stand_at(parked.origin + parked.basis * Vector3(9.0, 0.0, -14.0), 0.0)
+			var camera: Camera3D = Camera3D.new()
+			camera.far = 20000.0
+			add_child(camera)
+			var flat: Basis = Basis(Vector3.UP, parked.basis.get_euler().y)
+			camera.global_position = parked.origin + flat * Vector3(10.0, 3.5, -13.0)
+			camera.look_at(parked.origin + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+			camera.current = true
+			_world.world_hud.visible = false
+			_world.hud.visible = false
 		"start":
 			_world.foot_camera.yaw = plane.global_transform.basis.get_euler().y + 0.5
 		"talk":

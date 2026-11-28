@@ -187,7 +187,7 @@ def build_land(collection):
         elevation = round(float(land[distance < max(flat, CELL * 0.75)].mean()), 1)
         blend = 1.0 - cw.smoothstep(flat, outer, distance)
         # Only the land: the cliff edge and the sea bed stay as they are.
-        blend = np.where(from_coast <= 0.0, blend, 0.0)
+        blend = np.where(from_coast <= 1e-3, blend, 0.0)
         land = land + (elevation - land) * blend
         site_distance = np.minimum(site_distance, distance - flat)
         return elevation
@@ -217,7 +217,9 @@ def build_land(collection):
         land = land + (elevation - land) * (1.0 - cw.smoothstep(VILLAGE_FLAT[0], VILLAGE_FLAT[1], distance))
         villages.append({"name": name, "x": centre[0], "y": centre[1], "elevation": elevation})
 
-    height = np.where(from_coast > 0.0, np.maximum(-5.0 - 0.035 * from_coast, -70.0), land)
+    # (The lip itself is land: it lies exactly on the coast, give or take the
+    # last bit of rounding.)
+    height = np.where(from_coast > 1e-3, np.maximum(-5.0 - 0.035 * from_coast, -70.0), land)
     verts = np.stack((x.ravel(), y.ravel(), height.ravel()), axis=1)
     cell_rows, cell_columns = row_count - 1, column_count - 1
     cell_row = np.repeat(np.arange(cell_rows), cell_columns)

@@ -227,20 +227,20 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, colour)
 		draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), UiStyle.OUTLINE, 2.0)
 		if showing < LANDMARK_NAMES_WITHIN:
-			UiStyle.draw_outlined_text(self, mark.name, at + Vector2(-110.0, 24.0), 15, colour.lightened(0.2), 220.0, 4)
+			UiStyle.draw_outlined_text(self, mark.name, at + Vector2(-120.0, 26.0), 18, colour.lightened(0.2), 240.0, 5)
 	for village: Dictionary in world.village_sites:
 		var place: Vector3 = village["position"]
 		var at: Vector2 = to_screen(Vector2(place.x, place.z))
 		draw_circle(at, maxf(WorldBuilder.VILLAGE_RADIUS * _zoom, 5.0), TOWN)
 		draw_arc(at, maxf(WorldBuilder.VILLAGE_RADIUS * _zoom, 5.0), 0.0, TAU, 20, UiStyle.OUTLINE, 2.0)
 		if showing < VILLAGE_NAMES_WITHIN:
-			UiStyle.draw_outlined_text(self, str(village["name"]), at + Vector2(-110.0, -12.0), 17, Color.WHITE, 220.0, 5)
+			UiStyle.draw_outlined_text(self, str(village["name"]), at + Vector2(-110.0, -12.0), 20, Color.WHITE, 220.0, 5)
 	for town: WorldBuilder.Site in world.towns:
 		var at: Vector2 = to_screen(Vector2(town.position.x, town.position.z))
 		var radius: float = maxf(town.radius * _zoom, 9.0 if town.kind == "city" else 7.0)
 		draw_circle(at, radius, TOWN)
 		draw_arc(at, radius, 0.0, TAU, 28, UiStyle.OUTLINE, 3.0)
-		UiStyle.draw_outlined_text(self, town.name.to_upper(), at + Vector2(-160.0, -radius - 8.0), 24 if town.kind == "city" else 21, UiStyle.GOLD, 320.0, 6)
+		UiStyle.draw_outlined_text(self, town.name.to_upper(), at + Vector2(-160.0, -radius - 8.0), 28 if town.kind == "city" else 25, UiStyle.GOLD, 320.0, 6)
 	var home: Airfield = open_world.world_manager.home_base()
 	for field: Airfield in world.airfields:
 		var at: Vector2 = to_screen(Vector2(field.global_position.x, field.global_position.z))
@@ -250,7 +250,7 @@ func _draw() -> void:
 		var label: String = "RAF %s" % WorldBuilder.spoken(field.site_name)
 		if field == home:
 			label += "  (BASE)"
-		UiStyle.draw_outlined_text(self, label, at + Vector2(-160.0, maxf(900.0 * _zoom, 12.0) + 22.0), 19, Color("cfe0ff"), 320.0, 5)
+		UiStyle.draw_outlined_text(self, label, at + Vector2(-160.0, maxf(900.0 * _zoom, 12.0) + 24.0), 22, Color("cfe0ff"), 320.0, 5)
 	# Where the mission wants the pilot, and the pilot.
 	var goal: Dictionary = open_world.missions.waypoint()
 	if not goal.is_empty():

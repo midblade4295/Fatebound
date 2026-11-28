@@ -40,7 +40,9 @@ Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
 `docs/three_fighters.png`, `docs/field_landing.png`,
 `docs/wheels_on_ground.png`; the open world: `docs/world_start.png`,
 `docs/world_briefing.png`, `docs/world_storm.png`, `docs/world_raid.png`,
-`docs/world_workshop.png`, `docs/world_country.png`, `docs/german_aircraft.png`.
+`docs/world_workshop.png`, `docs/world_country.png`, `docs/german_aircraft.png`,
+`docs/world_map.png`, `docs/world_city.png`, `docs/world_landmarks.png`,
+`docs/world_airfield.png`, `docs/world_station_life.png`, `docs/world_radio.png`.
 
 ## Open world
 
@@ -48,11 +50,65 @@ Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
   80 km of coast north to south, 47–50 km inland to the chalk cliffs, on a
   125 m grid cut into 70 tiles. Six airfields with their real-scale runway
   triangles (Hawkinge, Lympne, Manston, Detling, West Malling, Biggin Hill)
-  and ten villages, each levelled into the hills, with their names in
-  `world_ground.json`. `WorldBuilder` (a subclass of the arena's builder)
-  loads it in about two seconds and grows trees and boulders in 1.2 km squares
-  round the camera as it moves, from each square's own seed, clearing them
-  behind it.
+  and ten villages, seven towns (Kingsbury, a cathedral city; Ashwell
+  Market, Medbridge, Tenterholt, Sevenbourne, and Folkhaven and Northgate on
+  the cliffs) and fifteen landmarks, each levelled into the hills, with their
+  names in `world_ground.json`. `WorldBuilder` (a subclass of the arena's
+  builder) loads it in about two and a half seconds and grows trees and
+  boulders in 1.2 km squares round the camera as it moves, from each
+  square's own seed, clearing them behind it.
+- **Buildings** (`BuildingKit`, `Structures`): every structure is put
+  together from boxes, prisms, cylinders and cones in flat colours and
+  batched into one mesh per site per colour, so a town of three hundred
+  houses is a dozen draw calls (`docs/world_city.png`,
+  `docs/world_landmarks.png`). Towns and villages are laid out along their
+  streets, houses and shops facing the road (brick, flint, white
+  weatherboard and tile-hung, under red tile and slate), with a church and an
+  inn, a town hall and a war memorial, and Kingsbury's cathedral. Landmarks:
+  two Chain Home radar stations (three 110 m steel masts and four wooden
+  towers each), two lighthouses, a castle, three Martello towers, four smock
+  windmills with turning sails, an anti-aircraft gun site, a searchlight
+  battery and an Observer Corps post. 34 farmsteads, each with an oast house.
+  Over 1,700 buildings, all solid: an aeroplane flown into one is lost.
+- **Stations in detail** (`Airfield.build_station`): Bellman hangars with
+  arched roofs and their doors, the watch office with its balcony and
+  railings and the signals square, Nissen huts, blister hangars, a fuel dump,
+  a water tower, Bofors pits and a windsock; a perimeter track round the
+  runways with ten dispersal pans, half of them in earth blast pens; and edge
+  lines and threshold "piano keys" on every runway (`docs/world_airfield.png`).
+  The track and pans are hard standing and part of the airfield.
+- **The map** (`WorldMap`; the MAP button or M): the land drawn from its own
+  heights, every airfield with its runways to scale, every town, village,
+  landmark and farm, the storms where they are, the pilot and which way they
+  face, their base, the mission marker and an answered radio call. A drag
+  pans, a pinch or the wheel zooms (names of smaller places appear as you
+  zoom in), ME re-centres, CLOSE closes (`docs/world_map.png`).
+- **The squadron at work** (`TrafficDirector`, `TrafficPilot`): aircraft
+  stand on every station's pans; every minute or so one is sent off from a
+  station near the pilot on a circuit, a ferry flight to another station or a
+  patrol over the coast, and two flights are already in the air at the start.
+  They taxi out along the perimeter track, line up, take off with the bots'
+  drill, fly their route keeping 220 m over the hills ahead, join a final,
+  fly the glide path at 1.3 times the stalling speed held on the throttle,
+  flare, roll out on the brakes and taxi in to a pan (`docs/world_station_life.png`).
+  The flying is the real flight model; only taxiing is moved along the track.
+  Parked aircraft are props until they are flown.
+- **People** (`Crowd`, `Walker`): near the pilot only, a station has fitters
+  at work on the parked aircraft, a fuel bowser and its driver, airmen
+  walking between the huts, the watch office, the hangars and the apron, and
+  pilots at readiness; towns and villages have people walking their streets;
+  farms have a hand going between the buildings.
+- **Things that happen** (`EventDirector`): every few minutes, 5–11 km from
+  the pilot: a section of ours jumped by 109s, a lone Heinkel crossing the
+  coast for a town or a station, or a damaged Hurricane with two 109s after
+  it. Most call on the radio (**ANSWER** or **IGNORE**, `docs/world_radio.png`);
+  answered, an orange marker shows the fight, and if it comes out right it
+  pays 250–350 gold. Unanswered or not, it plays out among the aeroplanes
+  taking part, and they are cleared away when it is over and nobody is near.
+- **The screen in the world**: the ground crew's and the tow's panels and
+  the line of guidance sit in a strip along the top of the screen, and news
+  above the big button at the bottom, so nothing covers the middle while the
+  aeroplane is on the ground.
 - **On foot** (`FootPilot`, `FootCamera`, `Figure`): the game starts with
   the pilot beside their aeroplane on the apron of the station they are based
   at. The stick walks them, a drag looks round. One big button does whatever
@@ -87,8 +143,10 @@ Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
   lost as before; a few seconds later the pilot is on their base's apron
   with whatever they fly now.
 - **Not built yet** (designed in `docs/OPEN_WORLD_DESIGN.md`): chapters 2–9,
-  most side quests, bomber gunners, night, low cloud, the French coast. The
-  open world is offline and single-player.
+  most side quests, bomber gunners, night, low cloud, the French coast, roads
+  between the towns. People cannot be talked to except the ones at their
+  posts (officers, fitters, one person in each village). The open world is
+  offline and single-player.
 
 ## Controls
 
@@ -100,6 +158,7 @@ Reference captures (software-rendered at 1280x720): `docs/coast_cliffs.png`,
 | Throttle | lever beside the buttons (stays where you leave it) | R / F or PgUp / PgDn |
 | Engine start / stop | ENGINE button (lamp = running) | I |
 | Get in, get out, talk (open world) | the big button at the bottom of the screen | X or Enter |
+| Map (open world) | MAP button (right side) | M |
 | Undercarriage up / down | GEAR button (lamp = down) | G |
 
 It is a real stick. Sideways does not turn the plane, it rolls it: to turn,
@@ -192,13 +251,14 @@ dogfight/
 │  ├─ camera/    chase_camera.gd
 │  ├─ control/   player_controller.gd, squad_ai.gd, squad_blackboard.gd, bomber_ai.gd
 │  ├─ match/     match_manager_5v5.gd, pilot_slot.gd, dogfight_arena.gd
-│  ├─ world/     arena_builder.gd, world_builder.gd, airfield.gd, ground_map.gd
+│  ├─ world/     arena_builder.gd, world_builder.gd, airfield.gd, ground_map.gd, building_kit.gd, structures.gd
 │  ├─ fx/        toon_materials.gd, explosion_fx.gd, debris.gd
 │  ├─ ui/        hud.gd, hud_world_overlay.gd, radar.gd, touch_flight_stick.gd,
 │  │             throttle_lever.gd, action_button.gd, ui_style.gd
 │  ├─ menu/      main_menu.gd, card_view.gd, match_lobby.gd
 │  └─ openworld/ open_world.gd, world_manager.gd, foot_pilot.gd, foot_camera.gd, figure.gd,
-│                world_hud.gd, waypoint_marker.gd, mission_book.gd, mission_runner.gd, weather.gd
+│                world_hud.gd, waypoint_marker.gd, mission_book.gd, mission_runner.gd, weather.gd,
+│                world_map.gd, traffic_director.gd, traffic_pilot.gd, crowd.gd, walker.gd, event_director.gd
 ├─ shaders/      toon_plane.gdshader, toon_plane_damage.gdshader, bullet_trail.gdshader, bullet_hole.gdshader, coast_terrain.gdshader, coast_water.gdshader, coast_foliage.gdshader, cloud.gdshader
 ├─ tests/        headless test scenes (see "Tests")
 └─ tools/        run_tests.sh, screenshot + model preview scenes, blender/
@@ -950,6 +1010,7 @@ GODOT=/path/to/godot tools/run_tests.sh            # add --strict to make typing
 | `TestAirframes` | each of the three planes, built from its own model as the game builds it: span, wheel track and propeller match the published figures to within 4 cm; shown at real size; the Mustang has four blades; the centre of gravity is 1.6 to 2.0 m above the wheels and they are a little ahead of it; it sits 10.5 to 13.5 degrees nose-up; the propeller clears the ground with the tail up; how far it must lean to touch a wingtip; the Spitfire's wheels fold outward and the others' inward; a full-power run-up on the brakes; then, with the hands and feet every plane has on the ground, the stick held hard over either way at 13, 22, 34, 49 and 67 mph: it turns, leans no more than a few degrees and never touches a wingtip or the propeller; and braked hard from a landing run with the tail up it stops without going on its nose |
 | `TestFieldLanding` | three sorties by a scripted player with the bots stood down. A landing in a field well away from both airfields: the plane survives with its undercarriage and propeller, each wheel is within 8 cm of the terrain that is drawn, it sits on its tail wheel; there is no landing menu, only the tow menu; the fee is 60 gold plus 30 a kilometre; paid, it comes out of the bounty first and the pilot's gold after, the plane is on its own airfield, engine stopped, with the same damage and fuel, it cannot be towed twice, and the landing menu takes over. Wheels up in a field: it slides in and bends its propeller, is towed home on its belly, and is jacked up and mended there. With 20 gold: the tow is refused and nothing is charged, ABANDON ends the sortie lost and the screen says so. Meanwhile a plane flown at the cliffs from the sea is destroyed at the cliff |
 | `TestOpenWorld` | the game starts in the open world on foot beside the aeroplane at Hawkinge (wheels on the ground), with six airfields, ten villages and 22 people; the stick walks the pilot away from the camera; the operations officer offers the first story mission and not the second; taken, it is flown over Elmstead, landed, reported in person for 150 gold, and opens the next; the weather man's quest brews a storm, the aeroplane flown hands-off inside it is thrown about (more than 0.5 g of difference, gusts over 4 m/s) until forty seconds are recorded, still air outside and on the ground, reported to him not to operations; the raid: three He 111s with no forward guns and two 109s appear only when the pilot boards, three of the squadron start up on the runway, the bombers hold their height and come on toward Hawkinge, all shot down it is done and the kills are in the bounty, reported for 500 gold and everything it brought is cleared away; a raid that reaches Manston fails its mission, which can be taken again; the fitter opens the workshop only with the aeroplane on his station, a Browning .50 bought and fitted appears on the aeroplane outside, DONE closes it; the aeroplane is lost and the pilot is back on the apron with another |
+| `TestWorldLife` | seven towns (one a cathedral city) with streets, fifteen landmarks of eight kinds, the farms, over a thousand buildings, every village with a street; ten pans per station, the perimeter track hard standing and part of the airfield, the grass between still grass; in the world the ground crew's panel and the guidance line sit along the top; the map opens full screen over everything, the pilot stands still, it zooms in and out, home is on it, CLOSE closes it; aircraft stand on every station's pans and two flights are in the air at the start; one sent off from Hawkinge empties its pan, taxis out, lines up on the centre line at the start of the runway, takes off and climbs away with its wheels up; put on a 3 km final it lands on its wheels, rolls out, taxis in and parks; at Hawkinge ground crew are at work on the parked aircraft, airmen walk about (on the ground) and pilots wait at readiness, an aircraft leaving moves only the ground crew, nobody is put about 40 km away; a section jumped by 109s calls on the radio, answered it shows a marker, the 109s shot down it pays 250 gold with thanks and is cleared away once nobody is near; a raider that reaches its target fails its call |
 | `TestCollisions` | box-overlap maths; a wingtip clip damages only the wingtips; a head-on destroys both; a pass three metres apart does nothing; team-mates can collide |
 | `TestPlayerFlow` | 1 player + 9 bots through Input actions and touch events: both fitted guns fire, the stick rolls the plane and pulling turns it, the right pedal skids the nose and it straightens when let go, with one gun taken off one gun fires, a drag on open sky swings the view while the plane flies straight on and the view returns by itself, a finger on the stick does not turn the camera, a crash kills: no new plane, BLUE a pilot short, the sortie ends lost and the screen says so |
 | `TestSortie` | three sorties by a scripted player with the bots stood down: five kills build a bounty of 100, 120, 150, 200 and 300; the sky is announced clear but the sortie goes on; shot up and short of fuel the plane is landed, the menu comes up with a price for repairs, for fuel and for both; REPAIR is paid from the bounty and only repairs are done, then fuel, neither twice; a bill that cannot be met is not run up, and the pilot's own gold pays when the bounty runs out; CASH OUT banks the bounty and ends the sortie. Then a Spitfire, uninsured: killed, the bounty and the Spitfire are lost and the fittings are not. Then insured: the premium is paid at take-off and the Spitfire survives its loss |
