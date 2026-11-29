@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "privacy.html"
+      - "delete-account.html"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -29,6 +30,7 @@ jobs:
           mkdir -p _site
           cp privacy.html _site/index.html
           cp privacy.html _site/privacy.html
+          cp delete-account.html _site/delete-account.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
