@@ -48,7 +48,7 @@
 <ul>
 <li>A short purchase record (a hashed token, the product, the time and the result) is kept so a purchase can&rsquo;t be added twice. It does not include card or bank details; payment is handled entirely by Google Play or the App Store.</li>
 <li>Usage statistics on our own game server are kept for 90 days and then deleted, unless you ask us to delete them sooner.</li>
-<li>Chat messages are shown in real time and are kept only as the most recent lines in the server&rsquo;s memory (the last 50 global lines, the last 30 per party). They are not written to disk.</li>
+<li>Chat messages are shown in real time. Global chat keeps the last 50 lines, and each clan's chat keeps the last 50 lines; these are saved on our game server so they survive a restart. Party chat keeps the last 30 lines in the server's memory only and is never written to disk.</li>
 <li>The server&rsquo;s list of who is online is rewritten every 30 seconds and is not kept as a history.</li>
 <li>If you signed in with Google Play Games, a copy of your progress may still be in your Google account as a Saved Game, along with any achievements reported to Google Play Games. You can delete the Saved Game from the Google Play Games settings on your phone. Google stores that copy under Google&rsquo;s policies; it is not on our game server.</li>
 <li>If you use Game Center on iPhone, achievements reported to Game Center remain in your Game Center profile under Apple&rsquo;s policies. The one-way hash of your Game Center player id that we kept with your game account is deleted with the account.</li>
