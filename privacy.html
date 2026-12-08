@@ -17,12 +17,12 @@
 <body>
 <main>
 <h1>Fatebound Privacy Policy</h1>
-<p class="meta">Effective 22 September 2026, updated 29 November 2026<br>Developer: midblade4295<br>App: Fatebound (package com.fatebound.game)</p>
+<p class="meta">Effective 22 September 2026, updated 8 December 2026<br>Developer: Vellic Games<br>App: Fatebound (package com.fatebound.game)</p>
 
-<p>This page is the privacy policy for the Fatebound mobile game published by midblade4295 on Google Play and the Apple App Store.</p>
+<p>This page is the privacy policy for the Fatebound mobile game published by Vellic Games on Google Play and the Apple App Store.</p>
 
 <h2>Who we are</h2>
-<p>Fatebound is made and published by midblade4295. Questions: <a href="mailto:vellicgames@gmail.com">vellicgames@gmail.com</a>.</p>
+<p>Fatebound is made and published by Vellic Games. Questions: <a href="mailto:vellicgames@gmail.com">vellicgames@gmail.com</a>.</p>
 
 <h2>What the app does</h2>
 <p>Fatebound is a dice arena game. Progress is stored on your device and, when the device is online, may also sync to the same LEGIONARY / Shardfall Firebase project so your games share one player id.</p>
@@ -69,8 +69,9 @@
 <p>The game has a global chat, party chat, friends and parties. To make them work our game server handles:</p>
 <ul>
 <li>Your in-game name and title, and a public player code (derived from your account id; it is not your account id or key). Other players see your name, title and code.</li>
-<li>The chat messages you send. They are shown to other players in real time; the server keeps only the most recent lines in memory (the last 50 global lines, the last 30 per party) and does not write chat to disk. Messages are filtered for offensive words and links.</li>
+<li>The chat messages you send. They are shown to other players in real time. Global chat keeps the last 50 lines, and each clan's chat keeps the last 50 lines; these are saved on our game server so they survive a restart. Party chat keeps the last 30 lines in the server's memory only and is never written to disk. Messages are filtered for offensive words and links.</li>
 <li>Your friends list, friend requests, the players you block, and when you were last online (shown to your friends).</li>
+<li>Clans: if you are in a clan, our game server keeps the clan's details, such as its name, tag and crest, its members and their roles (leader, officer or member), and its join requests and invites. Clan chat is kept on our game server as the most recent 50 lines of that clan's chat. When you delete your account, you are removed from your clan, and your clan invites, join requests and clan cooldown are removed.</li>
 <li>Reports: if a player reports another, the server records who reported whom, the reason, and the reported player's last few chat lines, so the developer can review it and mute or remove abusive players.</li>
 </ul>
 <p>Leaderboards: the weekly leaderboard shows the in-game name, title and public player code of players who played online matches that week, with their points, wins and rescues from those matches. Your friends see where you placed among them. The top players each week get in-game prizes, given by the server.</p>
@@ -138,7 +139,15 @@
 <p>The game can show a notification when a chest has finished unlocking (on Android and iPhone). It asks first (and Android or iOS asks for permission). The notification is scheduled on your phone; nothing is sent to us or anyone else for it. Turn it off in Settings &rarr; Notifications, or in your phone's settings.</p>
 
 <h2>Links to Discord</h2>
-<p>Settings &rarr; "Join our Discord" opens our community's invite link in your browser or the Discord app, and gives a one-time gift of gems in the game for it (recorded on your game server account so it is given only once). The game sends nothing to Discord; what you share there is covered by Discord's own privacy policy.</p>
+<p>Settings &rarr; "Join our Discord" opens our community's invite link in your browser or the Discord app, and gives a one-time gift of gems in the game for it (recorded on your game server account so it is given only once). Opening the invite link sends nothing from the game to Discord. The game's global chat is linked to our Discord channel (see "Discord chat bridge" below). What you share on Discord is covered by Discord's own privacy policy.</p>
+
+<h2>Discord chat bridge</h2>
+<p>The game's global chat is linked, both ways, to a channel in our Discord server.</p>
+<ul>
+<li>From the game to Discord: when a player sends a line in global chat, that line and the player's in-game name are posted in the Discord channel, after the game's word filter (the same line other players see in the game). If the player is in a clan, the clan's tag is shown in front of the name. The player's account id and player code are not posted. Party chat, clan chat and quick chat are not posted to Discord, and neither are lines that came from Discord.</li>
+<li>From Discord to the game: a message that a person posts in that Discord channel is shown in the game's global chat as "[Discord]" followed by their Discord server nickname (or their Discord display name or username). It goes through the game's word filter and length limit. Messages from bots and webhooks are not relayed.</li>
+</ul>
+<p>Discord stores what is posted in its channel under Discord's own privacy policy.</p>
 
 <h2>Sharing</h2>
 <p>We do not sell personal information. Usage statistics on our own game server (including your approximate location) are not shared; the usage statistics described in "Usage statistics (HeyCatch)" are sent to HeyCatch, which processes them for us for analytics only. Cloud saves live in our Firebase project. Google Play processes installs and purchases under Google’s policies.</p>
@@ -153,7 +162,7 @@
 <p>Cloud writes require an anonymous Firebase session. Protect the device with a lock screen.</p>
 
 <h2>Contact</h2>
-<p>midblade4295<br><a href="mailto:vellicgames@gmail.com">vellicgames@gmail.com</a><br>App: Fatebound<br><a href="delete-account.html">Delete your account and data</a></p>
+<p>Vellic Games<br><a href="mailto:vellicgames@gmail.com">vellicgames@gmail.com</a><br>App: Fatebound<br><a href="delete-account.html">Delete your account and data</a></p>
 </main>
 </body>
 </html>
